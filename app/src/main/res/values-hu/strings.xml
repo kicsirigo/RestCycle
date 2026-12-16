@@ -241,4 +241,7 @@
     <string name="onboarding_step4_body">Állítsd be a napi koffeinhatárt és egy opcionális, kíméletes esti emlékeztetőt 20 perccel lefekvés előtt.</string>
     <string name="onboarding_step4_reminder_desc">Helyi értesítés 20 perccel a javasolt lefekvés előtt</string>
     <string name="settings_replay_onboarding">Üdvözlő útmutató</string>
+    <string name="onboarding_step1_wave_badge">90 perc REM</string>
+    <string name="cd_prev_month">Előző hónap</string>
+    <string name="cd_next_month">Következő hónap</string>
 </resources>

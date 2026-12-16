@@ -249,23 +249,28 @@ fun AmbientSoundDialog(
                                 ) {
                                     Text(
                                         text = preset.name,
-                                        color = if (isActiveMix) palette.accentText else palette.textPrimary,
-                                        fontSize = 11.5.sp,
+                                        color = palette.textPrimary,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
-                                    Icon(
-                                        imageVector = RestCycleIcons.Close,
-                                        contentDescription = null,
-                                        tint = palette.textSecondary,
+                                    Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(13.dp)
+                                            .size(28.dp)
                                             .clip(CircleShape)
-                                            .clickable {
+                                            .clickable(role = Role.Button) {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                                 onDeleteSavedMix(preset.id)
                                             }
-                                    )
+                                    ) {
+                                        Icon(
+                                            imageVector = RestCycleIcons.Close,
+                                            contentDescription = stringResource(R.string.calendar_delete_entry),
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

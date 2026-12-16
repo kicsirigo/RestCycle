@@ -5,11 +5,11 @@
 **Native Android Sleep Cycle, Multi-Track Ambient Sound Mixer & Sleep Journal App**  
 *Zero Tracking • 120Hz AMOLED Optimized • Dynamic Celestial Atmosphere Engine*
 
-[![Release](https://img.shields.io/badge/Release-v1.9.0-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.9.2-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Tests](https://img.shields.io/badge/Tests-348%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-356%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#testing)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Tracking-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#privacy--permissions)
 
 </div>
@@ -71,15 +71,16 @@ All **6 classic developer-grade themes** dynamically adapt across **3 time-of-da
 - **Solarized** — Sunlit Solarized Teal by day, warm dusk horizon, and classic Solarized Dark night.
 - **Rosé Pine** — Soft Rose Dusk by day, dusky rose twilight, and Rosé Pine Moon night.
 
-### One-Handed Ergonomics, Expressive Motion & Utilities
-- **Material 3 Expressive Micro-Interactions** — Rolling odometer digit animations (`RollingOdometerText`), spring press-scale feedback, staggered card entrances, expressive overshoot mode switcher, enlarged animated Moon sleep session pill, and unified `ModalBottomSheet` drawers for Sounds, Calendar, and Settings.
+### One-Handed Ergonomics, Onboarding, Expressive Motion & Utilities
+- **Interactive 4-Step First-Launch Onboarding** — Guided setup for 90-minute cycles, fall-asleep latency (with live bedtime preview), live celestial theme & AMOLED selection, and caffeine/bedtime habits — replayable anytime via **Settings → Welcome Guide**.
+- **Material 3 Expressive Micro-Interactions & Accessibility** — Rolling odometer digit animations (`RollingOdometerText`), spring press-scale feedback, staggered card entrances, expressive overshoot mode switcher, WCAG 2.1 AA contrast across all 18 palettes, system reduced-motion support (`ANIMATOR_DURATION_SCALE`), and unified `ModalBottomSheet` drawers for Sounds, Calendar, and Settings.
 - **Unified Monochrome Vector Iconography** — Zero Unicode emojis anywhere in the UI; every button, pill, setting, mood, factor tag, and sound uses crisp 24dp monochrome vector paths dynamically tinted to the active theme, paired with a minimalist crescent moon adaptive launcher icon.
 - **3D Cylindrical Haptic Time Wheel & Quick Time Chips** — GPU-accelerated 3D cylinder perspective with edge fade, tactile `CLOCK_TICK` feedback, tabular numerals (`tnum`), automatic `AM ↔ PM` toggling across `11 ↔ 12`, and one-tap preset chips (`06:00–07:30` / `22:00–00:00`).
 - **Borderless Alpine Landscape Scene & 4-7-8 Breathing Guide** — Custom Jetpack Compose `Canvas` alpine landscape in *Sleep Now* and *Power Nap* modes plus a 120Hz 4-7-8 breathing orb (`4s Inhale • 7s Hold • 8s Exhale`) with subtle haptic pacing.
 - **Caffeine Cutoff, Bedtime Reminder, Widget & Shortcuts** — Recommended last caffeine time (Off / 6h / 8h / 10h), optional local `AlarmManager` wind-down notification 20 minutes before bedtime, glanceable 4×1 home screen widget, and long-press launcher shortcuts (*Sleep Now*, *Power Nap*, *Breathe*).
 - **Native Alarm & Timer Integration** — Tap any cycle card to launch Android's native `AlarmClock` (`ACTION_SET_ALARM` / `ACTION_SET_TIMER`) with the exact target time and label.
 - **7-Language Localization & In-App Switcher** — Switch languages anytime inside Settings (**Auto**, **English**, **Magyar**, **Español**, **Română**, **Polski**, **Português**, **Português (BR)**) with strict lint translation parity checks.
-- **In-App Update Download Manager & Direct Installer** — Opening Settings quietly checks GitHub Releases against your installed version; when an update is available, you can download the signed APK directly in-app with a live progress bar, MB readout, Cancel button, and one-tap system installer handoff via `FileProvider` (**never forced**).
+- **In-App Update Download Manager & Verified Direct Installer** — Opening Settings quietly checks GitHub Releases against your installed version; updates are downloaded over HTTPS-only allowlisted GitHub hosts, cryptographically verified for matching package name, newer `versionCode`, and identical signing certificate SHA-256 before handing off to Android's package installer via `FileProvider` (**never forced**).
 
 ---
 
@@ -165,7 +166,8 @@ app/src/main/java/com/restcycle/app/
     │   ├── HapticTimeWheel.kt               # 12h/24h snapping wheel with CLOCK_TICK & AM/PM auto-flip
     │   ├── LatencySlider.kt                 # Animated 0–60 min sleep latency slider
     │   ├── ModeSegmentedBar.kt              # Expressive spring-animated 4-mode navigation pill
-    │   ├── MotionComponents.kt              # RollingOdometerText, LiveEqualizerIcon & press-scale micro-interactions
+    │   ├── MotionComponents.kt              # RollingOdometerText, LiveEqualizerIcon, reduced-motion & press-scale
+    │   ├── OnboardingOverlay.kt             # Interactive 4-step first-launch setup wizard & Welcome Guide
     │   ├── PowerNapSection.kt               # 10 / 20 / 90 min power nap selector + inertia tip
     │   ├── RestCycleIcons.kt                # Unified 24dp monochrome vector icon library (including 6 factor icons)
     │   ├── SettingsDialog.kt                # Bottom sheet: 6 themes, AMOLED, languages, JSON backup & in-app updater
@@ -190,7 +192,7 @@ app/src/main/java/com/restcycle/app/
 git clone https://github.com/kicsirigo/RestCycle.git
 cd RestCycle
 
-# Run all 348 unit & Compose/Robolectric E2E tests
+# Run all 356 unit & Compose/Robolectric E2E tests
 ./gradlew testDebugUnitTest
 
 # Run Android Lint checks
@@ -216,7 +218,7 @@ export RESTCYCLE_KEY_PASSWORD="your-key-password"
 
 ## Testing
 
-The test suite includes **348 automated tests** across 26 test suites covering:
+The test suite includes **356 automated tests** across 28 test suites covering:
 - Sleep cycle math (6–3 cycles), midnight/DST boundaries, quick-tap protection, and Power Nap calculations
 - Dynamic Celestial Atmosphere Engine phase detection & color interpolation across all 6 themes (`Tokyo Night`, `Nord`, `Everforest`, `Gruvbox`, `Solarized`, `Rosé Pine`) + Pure AMOLED Black
 - Multi-track ambient sound mixer (3-layer cap, per-track volume scaling, saved mix preset serialization) and on-demand lossless FLAC pack manager

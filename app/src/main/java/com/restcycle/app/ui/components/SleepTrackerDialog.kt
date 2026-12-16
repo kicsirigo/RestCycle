@@ -541,6 +541,7 @@ fun SleepTrackerDialog(
                         ) {
                             MonthNavButton(
                                 symbol = "‹",
+                                contentDesc = stringResource(R.string.cd_prev_month),
                                 enabled = true,
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -587,6 +588,7 @@ fun SleepTrackerDialog(
 
                             MonthNavButton(
                                 symbol = "›",
+                                contentDesc = stringResource(R.string.cd_next_month),
                                 enabled = canGoNext,
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -931,6 +933,7 @@ private fun CalendarStatCard(
 @Composable
 private fun MonthNavButton(
     symbol: String,
+    contentDesc: String,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -942,9 +945,10 @@ private fun MonthNavButton(
         color = palette.pillContainer,
         border = BorderStroke(1.dp, palette.borderSubtle),
         modifier = modifier
-            .size(30.dp)
+            .size(38.dp)
             .alpha(if (enabled) 1f else 0.35f)
             .clip(shape)
+            .semantics { contentDescription = contentDesc }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1053,7 +1057,7 @@ private fun SleepHistoryRow(
                 }
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .semantics { contentDescription = deleteDesc }
                         .testTag(RestCycleTestTags.deleteSleepRecordBtn(record.endEpochMillis))
@@ -1316,13 +1320,14 @@ private fun ManualTimeStepperRow(
                     color = palette.cardSurface,
                     border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
+                        .semantics { contentDescription = "$label -1 min" }
                         .clickable(role = Role.Button, onClick = onMinus)
                         .testTag(minusTag)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("−", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("−", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Text(
@@ -1336,13 +1341,14 @@ private fun ManualTimeStepperRow(
                     color = palette.cardSurface,
                     border = BorderStroke(1.dp, palette.borderSubtle),
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
+                        .semantics { contentDescription = "$label +1 min" }
                         .clickable(role = Role.Button, onClick = onPlus)
                         .testTag(plusTag)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("+", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("+", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

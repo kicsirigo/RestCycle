@@ -40,6 +40,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,6 +129,7 @@ fun BreathingExerciseDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -199,9 +206,20 @@ fun BreathingExerciseDialog(
                             radius = maxRadius * (0.36f + 0.28f * scale),
                             center = center
                         )
+                        // High-contrast center disc behind label & countdown (WCAG AA across all 18 palettes)
+                        drawCircle(
+                            color = palette.cardSurface.copy(alpha = 0.86f),
+                            radius = maxRadius * 0.34f,
+                            center = center
+                        )
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    ) {
                         Text(
                             text = stringResource(currentPhase.labelResId),
                             color = palette.textPrimary,

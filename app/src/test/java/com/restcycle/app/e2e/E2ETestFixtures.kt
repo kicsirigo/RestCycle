@@ -285,10 +285,21 @@ fun stubClockIntentsOk() {
         .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, Intent()))
 }
 
+fun dismissOnboardingIfPresent(composeRule: ComposeTestRule) {
+    runCatching {
+        if (composeRule.onAllNodes(hasTestTag(RestCycleTestTags.ONBOARDING_SKIP_BTN)).fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag(RestCycleTestTags.ONBOARDING_SKIP_BTN).performClick()
+            ShadowLooper.idleMainLooper()
+            composeRule.waitForIdle()
+        }
+    }
+}
+
 fun launchMainActivity(composeRule: ComposeTestRule): ActivityScenario<MainActivity> {
     val scenario = ActivityScenario.launch(MainActivity::class.java)
     ShadowLooper.idleMainLooper()
     composeRule.waitForIdle()
+    dismissOnboardingIfPresent(composeRule)
     return scenario
 }
 
@@ -299,6 +310,7 @@ inline fun <T> withMainActivity(
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
+        dismissOnboardingIfPresent(composeRule)
         lateinit var activity: MainActivity
         scenario.onActivity { activity = it }
         return block(scenario, activity)

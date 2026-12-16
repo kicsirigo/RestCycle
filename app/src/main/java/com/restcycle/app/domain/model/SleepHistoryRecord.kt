@@ -373,9 +373,11 @@ object SleepHistoryCodec {
     }
 
     private const val BACKUP_FORMAT = "restcycle_sleep_backup"
+    private const val MAX_JSON_DEPTH = 32
 
     private class MiniJsonParser(private val src: String) {
         private var pos = 0
+        private var depth = 0
 
         fun parseRootObject(): Map<String, Any?>? {
             skipWhitespace()
@@ -401,62 +403,70 @@ object SleepHistoryCodec {
         }
 
         private fun parseObject(): Map<String, Any?>? {
-            if (src[pos] != '{') return null
+            if (src[pos] != '{' || depth >= MAX_JSON_DEPTH) return null
+            depth++
             pos++
             val map = LinkedHashMap<String, Any?>()
             skipWhitespace()
             if (pos < src.length && src[pos] == '}') {
                 pos++
+                depth--
                 return map
             }
             while (pos < src.length) {
                 skipWhitespace()
-                if (pos >= src.length || src[pos] != '"') return null
-                val key = parseString() ?: return null
+                if (pos >= src.length || src[pos] != '"') { depth--; return null }
+                val key = parseString() ?: run { depth--; return null }
                 skipWhitespace()
-                if (pos >= src.length || src[pos] != ':') return null
+                if (pos >= src.length || src[pos] != ':') { depth--; return null }
                 pos++
                 val value = parseValue()
-                if (value === INVALID) return null
+                if (value === INVALID) { depth--; return null }
                 map[key] = value
                 skipWhitespace()
-                if (pos >= src.length) return null
+                if (pos >= src.length) { depth--; return null }
                 when (src[pos]) {
                     ',' -> pos++
                     '}' -> {
                         pos++
+                        depth--
                         return map
                     }
-                    else -> return null
+                    else -> { depth--; return null }
                 }
             }
+            depth--
             return null
         }
 
         private fun parseArray(): List<Any?>? {
-            if (src[pos] != '[') return null
+            if (src[pos] != '[' || depth >= MAX_JSON_DEPTH) return null
+            depth++
             pos++
             val list = ArrayList<Any?>()
             skipWhitespace()
             if (pos < src.length && src[pos] == ']') {
                 pos++
+                depth--
                 return list
             }
             while (pos < src.length) {
                 val value = parseValue()
-                if (value === INVALID) return null
+                if (value === INVALID) { depth--; return null }
                 list += value
                 skipWhitespace()
-                if (pos >= src.length) return null
+                if (pos >= src.length) { depth--; return null }
                 when (src[pos]) {
                     ',' -> pos++
                     ']' -> {
                         pos++
+                        depth--
                         return list
                     }
-                    else -> return null
+                    else -> { depth--; return null }
                 }
             }
+            depth--
             return null
         }
 

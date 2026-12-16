@@ -241,4 +241,7 @@
     <string name="onboarding_step4_body">Defina seu limite diário de cafeína e um lembrete suave opcional 20 minutos antes de dormir.</string>
     <string name="onboarding_step4_reminder_desc">Notificação local 20 min antes do horário sugerido</string>
     <string name="settings_replay_onboarding">Guia de boas-vindas</string>
+    <string name="onboarding_step1_wave_badge">90 min REM</string>
+    <string name="cd_prev_month">Mês anterior</string>
+    <string name="cd_next_month">Próximo mês</string>
 </resources>

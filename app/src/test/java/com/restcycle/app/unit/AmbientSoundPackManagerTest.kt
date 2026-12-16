@@ -81,7 +81,9 @@ class AmbientSoundPackManagerTest {
                 AmbientSoundPackManager.downloadPackSync(
                     context = context,
                     mode = AmbientSoundMode.STREAM_RAIN,
-                    downloadUrl = "http://127.0.0.1:$port/sound-packs-v1/thunderstorm_full.flac"
+                    downloadUrl = "http://127.0.0.1:$port/sound-packs-v1/thunderstorm_full.flac",
+                    allowLoopbackForTests = true,
+                    validateFlacMagic = false
                 ) { pct, _, _ ->
                     progressList += pct
                 }

@@ -241,4 +241,7 @@
     <string name="onboarding_step4_body">Setează limita zilnică de cofeină și un memento discret cu 20 de minute înainte de culcare.</string>
     <string name="onboarding_step4_reminder_desc">Notificare locală cu 20 min înainte de culcarea sugerată</string>
     <string name="settings_replay_onboarding">Ghid de bun venit</string>
+    <string name="onboarding_step1_wave_badge">90 min REM</string>
+    <string name="cd_prev_month">Luna anterioară</string>
+    <string name="cd_next_month">Luna următoare</string>
 </resources>

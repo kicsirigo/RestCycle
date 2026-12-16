@@ -52,6 +52,17 @@ class BedtimeReminderReceiver : BroadcastReceiver() {
             .build()
 
         notificationManager.notify(NOTIFICATION_ID, notification)
+
+        // Reschedule for the next night so daily bedtime reminders continue automatically
+        val hour = intent.getIntExtra(BedtimeReminderScheduler.EXTRA_BEDTIME_HOUR, -1)
+        val minute = intent.getIntExtra(BedtimeReminderScheduler.EXTRA_BEDTIME_MINUTE, -1)
+        if (hour in 0..23 && minute in 0..59) {
+            BedtimeReminderScheduler.scheduleReminder(
+                context = context,
+                bedtime = java.time.LocalTime.of(hour, minute),
+                formattedBedtime = formattedBedtime
+            )
+        }
     }
 
     companion object {

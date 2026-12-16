@@ -8,6 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,41 +41,59 @@ class MainActivity : ComponentActivity() {
         if (uri == null) return@registerForActivityResult
         val json = viewModel.exportSleepHistoryJson()
         val count = viewModel.sleepHistory.value.size
-        val saved = runCatching {
-            contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                    writer.write(json)
-                }
-            } ?: error("Cannot open output stream")
-        }.isSuccess
-        val ctx = resolveLocalizedContext()
-        val message = if (saved) {
-            ctx.getString(R.string.backup_export_success, count)
-        } else {
-            ctx.getString(R.string.backup_error)
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                            writer.write(json)
+                        }
+                    } ?: error("Cannot open output stream")
+                }.isSuccess
+            }
+            val ctx = resolveLocalizedContext()
+            val message = if (saved) {
+                ctx.getString(R.string.backup_export_success, count)
+            } else {
+                ctx.getString(R.string.backup_error)
+            }
+            val nextId = (backupSnackbarEvent?.first ?: 0) + 1
+            backupSnackbarEvent = nextId to message
         }
-        val nextId = (backupSnackbarEvent?.first ?: 0) + 1
-        backupSnackbarEvent = nextId to message
     }
 
     private val importBackupLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        val counts = runCatching {
-            val raw = contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } ?: error("Cannot open input stream")
-            viewModel.importSleepHistoryJson(raw)
-        }.getOrNull()
-        val ctx = resolveLocalizedContext()
-        val message = if (counts != null) {
-            ctx.getString(R.string.backup_import_success, counts.first, counts.second)
-        } else {
-            ctx.getString(R.string.backup_error)
+        lifecycleScope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val read = stream.read(buf)
+                            if (read < 0) break
+                            total += read
+                            if (total > MAX_BACKUP_IMPORT_BYTES) return@use null
+                            out.write(buf, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull()
+            }
+            val counts = raw?.let { viewModel.importSleepHistoryJson(it) }
+            val ctx = resolveLocalizedContext()
+            val message = if (counts != null) {
+                ctx.getString(R.string.backup_import_success, counts.first, counts.second)
+            } else {
+                ctx.getString(R.string.backup_error)
+            }
+            val nextId = (backupSnackbarEvent?.first ?: 0) + 1
+            backupSnackbarEvent = nextId to message
         }
-        val nextId = (backupSnackbarEvent?.first ?: 0) + 1
-        backupSnackbarEvent = nextId to message
     }
 
     private fun resolveLocalizedContext(): Context {
@@ -87,7 +110,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        handleShortcutIntent(intent)
+        if (savedInstanceState == null) {
+            handleShortcutIntent(intent)
+        }
 
         val container = (application as RestCycleApplication).container
 
@@ -180,7 +205,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleShortcutIntent(intent: Intent?) {
-        when (intent?.getStringExtra(EXTRA_SHORTCUT_ACTION)) {
+        val action = intent?.getStringExtra(EXTRA_SHORTCUT_ACTION) ?: return
+        when (action) {
             SHORTCUT_SLEEP_NOW -> viewModel.selectMode(SleepMode.SLEEP_NOW)
             SHORTCUT_POWER_NAP -> viewModel.selectMode(SleepMode.POWER_NAP)
             SHORTCUT_BREATHE -> {
@@ -191,6 +217,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val MAX_BACKUP_IMPORT_BYTES = 2 * 1024 * 1024
         const val EXTRA_SHORTCUT_ACTION = "extra_shortcut_action"
         const val SHORTCUT_SLEEP_NOW = "SLEEP_NOW"
         const val SHORTCUT_POWER_NAP = "POWER_NAP"

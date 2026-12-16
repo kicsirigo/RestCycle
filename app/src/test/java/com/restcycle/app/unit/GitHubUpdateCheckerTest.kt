@@ -137,7 +137,12 @@ class GitHubUpdateCheckerTest {
             )
             val progressReports = mutableListOf<Int>()
             val downloadedFile: File? = runBlocking {
-                GitHubUpdateChecker.downloadUpdateWithProgress(context, info) { pct, _, _ ->
+                GitHubUpdateChecker.downloadUpdateWithProgress(
+                    context = context,
+                    info = info,
+                    allowLoopbackForTests = true,
+                    verifyApkSignature = false
+                ) { pct, _, _ ->
                     progressReports += pct
                 }
             }

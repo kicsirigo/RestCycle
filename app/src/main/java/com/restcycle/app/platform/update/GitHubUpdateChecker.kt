@@ -1,23 +1,26 @@
 package com.restcycle.app.platform.update
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.Locale
 
 data class ReleaseUpdateInfo(
@@ -106,6 +109,27 @@ object GitHubUpdateChecker {
         return if (numbers.isEmpty()) null else numbers
     }
 
+    private const val MAX_RELEASE_JSON_BYTES = 512 * 1024
+    private const val MAX_APK_BYTES = 50L * 1024L * 1024L
+
+    private val ALLOWED_GITHUB_HOSTS = setOf(
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com"
+    )
+
+    fun isAllowedDownloadUrl(rawUrl: String, allowLoopbackForTests: Boolean = false): Boolean {
+        val parsed = runCatching { URL(rawUrl) }.getOrNull() ?: return false
+        val host = parsed.host.lowercase(Locale.US)
+        if (allowLoopbackForTests && (host == "127.0.0.1" || host == "localhost")) {
+            return parsed.protocol.equals("http", ignoreCase = true) ||
+                parsed.protocol.equals("https", ignoreCase = true)
+        }
+        return parsed.protocol.equals("https", ignoreCase = true) && host in ALLOWED_GITHUB_HOSTS
+    }
+
     fun parseReleaseJson(json: String): ReleaseUpdateInfo? {
         return try {
             val root = JSONObject(json)
@@ -115,7 +139,7 @@ object GitHubUpdateChecker {
             if (parseVersionParts(latestVersion) == null) return null
 
             val releasePageUrl = root.optString("html_url", "")
-                .takeIf { it.startsWith("https://") }
+                .takeIf { isAllowedDownloadUrl(it) }
                 ?: FALLBACK_RELEASE_URL
 
             val assets = root.optJSONArray("assets")
@@ -126,7 +150,7 @@ object GitHubUpdateChecker {
                     val asset = assets.optJSONObject(i) ?: continue
                     val name = asset.optString("name", "")
                     val url = asset.optString("browser_download_url", "")
-                    if (!url.startsWith("https://")) continue
+                    if (!isAllowedDownloadUrl(url)) continue
                     if (name.equals("RestCycle-release.apk", ignoreCase = true)) {
                         releaseApkUrl = url
                         break
@@ -161,7 +185,8 @@ object GitHubUpdateChecker {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 return@withContext UpdateUiState.Error
             }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val body = readBoundedUtf8(connection.inputStream, MAX_RELEASE_JSON_BYTES)
+                ?: return@withContext UpdateUiState.Error
             val releaseInfo = parseReleaseJson(body) ?: return@withContext UpdateUiState.Error
             if (isNewerVersion(installedVersion, releaseInfo.latestVersion)) {
                 UpdateUiState.UpdateAvailable(releaseInfo)
@@ -175,13 +200,32 @@ object GitHubUpdateChecker {
         }
     }
 
+    private fun readBoundedUtf8(stream: java.io.InputStream, maxBytes: Int): String? {
+        stream.use { input ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buf)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) return null
+                out.write(buf, 0, read)
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
+    }
+
     /**
      * Downloads the release APK into app-private cache (`cacheDir/updates/`) with redirect
-     * handling, cancellation cleanup, and throttled progress updates.
+     * handling, HTTPS + GitHub host allowlisting, size cap, signing verification,
+     * cancellation cleanup, and throttled progress updates.
      */
     suspend fun downloadUpdateWithProgress(
         context: Context,
         info: ReleaseUpdateInfo,
+        allowLoopbackForTests: Boolean = false,
+        verifyApkSignature: Boolean = true,
         onProgress: (progressPercent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit
     ): File? = withContext(Dispatchers.IO) {
         val updatesDir = File(context.cacheDir, UPDATES_CACHE_DIR).apply { mkdirs() }
@@ -192,8 +236,12 @@ object GitHubUpdateChecker {
 
         var connection: HttpURLConnection? = null
         try {
-            connection = openFollowingRedirects(info.apkDownloadUrl) ?: return@withContext null
+            connection = openFollowingRedirects(info.apkDownloadUrl, allowLoopbackForTests)
+                ?: return@withContext null
             val totalBytes = connection.contentLengthLong
+            if (totalBytes > MAX_APK_BYTES) {
+                return@withContext null
+            }
             var downloaded = 0L
             var lastReportedPct = -1
             var lastReportedBytes = 0L
@@ -207,8 +255,12 @@ object GitHubUpdateChecker {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
-                        output.write(buffer, 0, read)
                         downloaded += read
+                        if (downloaded > MAX_APK_BYTES) {
+                            runCatching { partFile.delete() }
+                            return@withContext null
+                        }
+                        output.write(buffer, 0, read)
                         val pct = if (totalBytes > 0L) {
                             ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
                         } else {
@@ -235,6 +287,10 @@ object GitHubUpdateChecker {
                 partFile.copyTo(finalFile, overwrite = true)
                 partFile.delete()
             }
+            if (verifyApkSignature && !verifyDownloadedApk(context, finalFile)) {
+                runCatching { finalFile.delete() }
+                return@withContext null
+            }
             onProgress(100, downloaded, if (totalBytes > 0L) totalBytes else downloaded)
             finalFile
         } catch (ce: CancellationException) {
@@ -248,9 +304,57 @@ object GitHubUpdateChecker {
         }
     }
 
-    private fun openFollowingRedirects(startUrl: String): HttpURLConnection? {
+    /**
+     * Verifies that [apkFile] matches this app's packageName, has a strictly newer versionCode,
+     * and is signed by the same signing certificate as the currently installed app.
+     */
+    @Suppress("DEPRECATION")
+    fun verifyDownloadedApk(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        return runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return false
+            if (archiveInfo.packageName != context.packageName) return false
+
+            val installedInfo = pm.getPackageInfo(context.packageName, flags)
+            if (PackageInfoCompat.getLongVersionCode(archiveInfo) <= PackageInfoCompat.getLongVersionCode(installedInfo)) {
+                return false
+            }
+
+            val installedDigests = extractSigningCertSha256Digests(installedInfo)
+            val archiveDigests = extractSigningCertSha256Digests(archiveInfo)
+            installedDigests.isNotEmpty() && installedDigests == archiveDigests
+        }.getOrDefault(false)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSigningCertSha256Digests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.let { si ->
+                if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            }
+        } else {
+            info.signatures
+        } ?: return emptySet()
+
+        val md = MessageDigest.getInstance("SHA-256")
+        return signatures.map { sig ->
+            md.digest(sig.toByteArray()).joinToString("") { "%02x".format(Locale.US, it) }
+        }.toSet()
+    }
+
+    private fun openFollowingRedirects(
+        startUrl: String,
+        allowLoopbackForTests: Boolean = false
+    ): HttpURLConnection? {
         var currentUrl = startUrl
         repeat(MAX_REDIRECTS + 1) {
+            if (!isAllowedDownloadUrl(currentUrl, allowLoopbackForTests)) return null
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 12_000
@@ -283,8 +387,16 @@ object GitHubUpdateChecker {
         }
     }
 
-    fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult {
+    fun launchApkInstaller(
+        context: Context,
+        apkFile: File,
+        verifyApkSignature: Boolean = true
+    ): InstallLaunchResult {
         if (!apkFile.exists() || apkFile.length() <= 0L) {
+            return InstallLaunchResult.FAILED
+        }
+        if (verifyApkSignature && !verifyDownloadedApk(context, apkFile)) {
+            runCatching { apkFile.delete() }
             return InstallLaunchResult.FAILED
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -308,37 +420,6 @@ object GitHubUpdateChecker {
             InstallLaunchResult.LAUNCHED_INSTALLER
         } catch (_: Exception) {
             InstallLaunchResult.FAILED
-        }
-    }
-
-    fun downloadUpdateApk(context: Context, info: ReleaseUpdateInfo): Boolean {
-        try {
-            val dm = context.getSystemService(DownloadManager::class.java)
-            if (dm != null) {
-                val fileName = "RestCycle-v${info.latestVersion}.apk"
-                val request = DownloadManager.Request(Uri.parse(info.apkDownloadUrl))
-                    .setTitle("RestCycle v${info.latestVersion}")
-                    .setDescription(fileName)
-                    .setMimeType(APK_MIME_TYPE)
-                    .setNotificationVisibility(
-                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                    )
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                dm.enqueue(request)
-                return true
-            }
-        } catch (_: Exception) {
-            // Fall through to browser download
-        }
-
-        return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkDownloadUrl)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 }

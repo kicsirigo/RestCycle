@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -110,8 +113,25 @@ fun RollingOdometerText(
 }
 
 /**
+ * Returns true when the user has disabled system animations (reduced motion).
+ */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
+
+/**
  * Animated 3-bar living audio equalizer icon for the header Sound button when an
- * ambient soundscape is playing.
+ * ambient soundscape is playing. Respects system reduced-motion preferences.
  */
 @Composable
 fun LiveEqualizerIcon(
@@ -119,34 +139,40 @@ fun LiveEqualizerIcon(
     modifier: Modifier = Modifier,
     iconSize: Dp = 19.dp
 ) {
-    val transition = rememberInfiniteTransition(label = "liveEqualizer")
-    val bar1 by transition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "eqBar1"
-    )
-    val bar2 by transition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 440, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "eqBar2"
-    )
-    val bar3 by transition.animateFloat(
-        initialValue = 0.40f,
-        targetValue = 0.86f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 610, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "eqBar3"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val heights: FloatArray = if (reducedMotion) {
+        floatArrayOf(0.45f, 0.84f, 0.62f)
+    } else {
+        val transition = rememberInfiniteTransition(label = "liveEqualizer")
+        val bar1 by transition.animateFloat(
+            initialValue = 0.28f,
+            targetValue = 0.92f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "eqBar1"
+        )
+        val bar2 by transition.animateFloat(
+            initialValue = 0.95f,
+            targetValue = 0.32f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 440, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "eqBar2"
+        )
+        val bar3 by transition.animateFloat(
+            initialValue = 0.40f,
+            targetValue = 0.86f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 610, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "eqBar3"
+        )
+        floatArrayOf(bar1, bar2, bar3)
+    }
 
     Canvas(modifier = modifier.size(iconSize)) {
         val barWidth = size.width * 0.20f
@@ -156,7 +182,6 @@ fun LiveEqualizerIcon(
         val maxH = size.height * 0.78f
         val bottomY = size.height * 0.89f
         val radius = CornerRadius(barWidth * 0.5f, barWidth * 0.5f)
-        val heights = floatArrayOf(bar1, bar2, bar3)
 
         heights.forEachIndexed { idx, frac ->
             val h = (maxH * frac).coerceAtLeast(barWidth)

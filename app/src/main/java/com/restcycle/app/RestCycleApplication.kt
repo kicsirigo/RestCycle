@@ -17,7 +17,7 @@ import kotlinx.coroutines.cancel
 
 class DefaultAppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
-    private val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val latencyPreferencesRepository: LatencyPreferencesRepository by lazy {
         DataStoreLatencyPreferencesRepository(

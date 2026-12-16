@@ -57,11 +57,15 @@ class AmbientSoundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    @Volatile
+    private var lastStartId: Int = -1
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val action = intent?.action ?: ACTION_STOP
         when (action) {
             ACTION_STOP -> {
-                stopPlaybackAndSelf()
+                stopPlaybackAndSelf(startId)
                 return START_NOT_STICKY
             }
 
@@ -70,7 +74,7 @@ class AmbientSoundService : Service() {
                 val mode = AmbientSoundMode.entries.firstOrNull { it.name == modeName }
                     ?: AmbientSoundMode.OFF
                 if (mode == AmbientSoundMode.OFF) {
-                    stopPlaybackAndSelf()
+                    ensureForegroundThenStop(startId)
                     return START_NOT_STICKY
                 }
                 val volume = (intent?.getFloatExtra(EXTRA_VOLUME, DEFAULT_VOLUME) ?: DEFAULT_VOLUME)
@@ -79,17 +83,18 @@ class AmbientSoundService : Service() {
                     .coerceAtLeast(0)
 
                 val singleLayers = mapOf(mode to AmbientSoundController.DEFAULT_LAYER_VOLUME)
-                syncMixPlayback(singleLayers, volume, timerMinutes)
+                syncMixPlayback(singleLayers, volume, timerMinutes, resetTimer = true)
             }
 
             ACTION_SYNC_MIX -> {
                 val current = AmbientSoundStateHolder.state.value
                 val layers = current.activeLayers
                 if (layers.isEmpty()) {
-                    stopPlaybackAndSelf()
+                    ensureForegroundThenStop(startId)
                     return START_NOT_STICKY
                 }
-                syncMixPlayback(layers, current.volume, current.sleepTimerMinutes)
+                val shouldResetTimer = timerJob == null && current.sleepTimerMinutes > 0
+                syncMixPlayback(layers, current.volume, current.sleepTimerMinutes, resetTimer = shouldResetTimer)
             }
 
             ACTION_UPDATE_VOLUME -> {
@@ -102,14 +107,14 @@ class AmbientSoundService : Service() {
                     ensureNotificationChannel()
                     startForegroundCompat(buildNotification(current.mode, current.remainingSeconds))
                 } else {
-                    stopSelf()
+                    ensureForegroundThenStop(startId)
                 }
             }
 
             ACTION_UPDATE_TIMER -> {
                 val current = AmbientSoundStateHolder.state.value
                 if (!current.isPlaying) {
-                    stopSelf()
+                    ensureForegroundThenStop(startId)
                     return START_NOT_STICKY
                 }
                 val timerMinutes = (intent?.getIntExtra(EXTRA_TIMER_MINUTES, 0) ?: 0)
@@ -117,25 +122,37 @@ class AmbientSoundService : Service() {
                 ensureNotificationChannel()
                 val remaining = if (timerMinutes > 0) timerMinutes * 60L else 0L
                 startForegroundCompat(buildNotification(current.mode, remaining))
-                restartTimer(current.mode, timerMinutes)
+                restartTimer(timerMinutes)
             }
         }
         return START_NOT_STICKY
     }
 
+    private fun ensureForegroundThenStop(startId: Int) {
+        ensureNotificationChannel()
+        startForegroundCompat(buildNotification(AmbientSoundMode.OFF, 0L))
+        stopPlaybackAndSelf(startId)
+    }
+
     private fun syncMixPlayback(
         layers: Map<AmbientSoundMode, Float>,
         volume: Float,
-        timerMinutes: Int
+        timerMinutes: Int,
+        resetTimer: Boolean
     ) {
         val primaryMode = layers.keys.firstOrNull() ?: run {
-            stopPlaybackAndSelf()
+            ensureForegroundThenStop(lastStartId)
             return
         }
         ensureNotificationChannel()
         val allPreview = layers.keys.all { AmbientSoundPackManager.resolveDownloadedFile(this, it) == null }
         val effectiveTimer = if (allPreview) 0 else timerMinutes
-        val remaining = if (effectiveTimer > 0) effectiveTimer * 60L else 0L
+        val currentRemaining = AmbientSoundStateHolder.state.value.remainingSeconds
+        val remaining = when {
+            effectiveTimer <= 0 -> 0L
+            resetTimer || currentRemaining <= 0L -> effectiveTimer * 60L
+            else -> currentRemaining
+        }
         startForegroundCompat(buildNotification(primaryMode, remaining))
 
         AmbientSoundStateHolder.update {
@@ -154,31 +171,47 @@ class AmbientSoundService : Service() {
             layers = layers,
             initialMasterVolume = volume,
             onLayerPreviewCompleted = { finishedMode ->
-                val remainingLayers = AmbientSoundStateHolder.state.value.activeLayers - finishedMode
-                if (remainingLayers.isEmpty()) {
-                    stopPlaybackAndSelf()
-                } else {
-                    val nextPrimary = remainingLayers.keys.first()
-                    AmbientSoundStateHolder.update {
-                        it.copy(mode = nextPrimary, activeLayers = remainingLayers)
+                var becameEmpty = false
+                var nextPrimary = AmbientSoundMode.OFF
+                var currentRem = 0L
+                AmbientSoundStateHolder.update { current ->
+                    val remainingLayers = current.activeLayers - finishedMode
+                    if (remainingLayers.isEmpty()) {
+                        becameEmpty = true
+                        current
+                    } else {
+                        nextPrimary = remainingLayers.keys.first()
+                        currentRem = current.remainingSeconds
+                        current.copy(mode = nextPrimary, activeLayers = remainingLayers)
                     }
-                    updateNotification(nextPrimary, AmbientSoundStateHolder.state.value.remainingSeconds)
+                }
+                if (becameEmpty) {
+                    stopPlaybackAndSelf(lastStartId)
+                } else {
+                    updateNotification(nextPrimary, currentRem)
                 }
             }
         )
-        restartTimer(primaryMode, effectiveTimer)
+        if (effectiveTimer <= 0) {
+            timerJob?.cancel()
+            timerJob = null
+            controller.setFadeMultiplier(1.0f)
+        } else if (resetTimer || timerJob == null) {
+            restartTimer(effectiveTimer)
+        }
     }
 
-    private fun restartTimer(mode: AmbientSoundMode, timerMinutes: Int) {
+    private fun restartTimer(timerMinutes: Int) {
         timerJob?.cancel()
         timerJob = null
         controller.setFadeMultiplier(1.0f)
 
+        val activeMode = AmbientSoundStateHolder.state.value.mode
         if (timerMinutes <= 0) {
             AmbientSoundStateHolder.update {
                 it.copy(sleepTimerMinutes = 0, remainingSeconds = 0L)
             }
-            updateNotification(mode, 0L)
+            updateNotification(activeMode, 0L)
             return
         }
 
@@ -186,8 +219,9 @@ class AmbientSoundService : Service() {
         AmbientSoundStateHolder.update {
             it.copy(sleepTimerMinutes = timerMinutes, remainingSeconds = totalSeconds)
         }
-        updateNotification(mode, totalSeconds)
+        updateNotification(activeMode, totalSeconds)
 
+        val expectedStartId = lastStartId
         timerJob = serviceScope.launch {
             var remaining = totalSeconds
             while (isActive && remaining > 0L) {
@@ -198,18 +232,19 @@ class AmbientSoundService : Service() {
                 controller.setFadeMultiplier(fade)
                 AmbientSoundStateHolder.update { it.copy(remainingSeconds = remaining) }
                 if (remaining % 15L == 0L || remaining == totalSeconds) {
-                    updateNotification(mode, remaining)
+                    val liveMode = AmbientSoundStateHolder.state.value.mode
+                    updateNotification(liveMode, remaining)
                 }
                 delay(1000L)
                 remaining--
             }
-            if (isActive) {
-                stopPlaybackAndSelf()
+            if (isActive && lastStartId == expectedStartId) {
+                stopPlaybackAndSelf(expectedStartId)
             }
         }
     }
 
-    private fun stopPlaybackAndSelf() {
+    private fun stopPlaybackAndSelf(startId: Int = lastStartId) {
         timerJob?.cancel()
         timerJob = null
         controller.stop()
@@ -220,7 +255,11 @@ class AmbientSoundService : Service() {
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
-        stopSelf()
+        if (startId > 0) {
+            stopSelfResult(startId)
+        } else {
+            stopSelf()
+        }
     }
 
     private fun ensureNotificationChannel() {
@@ -329,7 +368,7 @@ class AmbientSoundService : Service() {
             val safeSeconds = remainingSeconds.coerceAtLeast(0L)
             val mins = safeSeconds / 60L
             val secs = safeSeconds % 60L
-            return "%d:%02d".format(mins, secs)
+            return String.format(java.util.Locale.US, "%d:%02d", mins, secs)
         }
 
         fun play(

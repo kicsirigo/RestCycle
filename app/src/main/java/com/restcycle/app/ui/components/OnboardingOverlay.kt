@@ -19,6 +19,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -378,16 +380,21 @@ fun OnboardingOverlay(
 @Composable
 private fun OnboardingStepCycles() {
     val palette = AtmosphereTheme.palette
-    val infiniteTransition = rememberInfiniteTransition(label = "onboarding_wave")
-    val phaseShift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave_phase"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val phaseShift: Float = if (reducedMotion) {
+        0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "onboarding_wave")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wave_phase"
+        ).value
+    }
 
     // Animated 90-minute Sleep Cycle Wave Hero
     Surface(
@@ -475,7 +482,7 @@ private fun OnboardingStepCycles() {
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "90 min REM",
+                    text = stringResource(R.string.onboarding_step1_wave_badge),
                     color = palette.textSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -636,7 +643,7 @@ private fun OnboardingStepLatency(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.RadioButton) {
+                    .selectable(selected = selected, role = Role.RadioButton) {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onUpdateSleepLatency(preset)
                     }
@@ -768,7 +775,8 @@ private fun OnboardingStepThemes(
                                 scaleY = pressScale
                             }
                             .clip(RoundedCornerShape(16.dp))
-                            .clickable(
+                            .selectable(
+                                selected = selected,
                                 interactionSource = interaction,
                                 indication = null,
                                 role = Role.RadioButton
@@ -822,10 +830,14 @@ private fun OnboardingStepThemes(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Switch) {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onTogglePureAmoledNight(!pureAmoledNight)
-            }
+            .toggleable(
+                value = pureAmoledNight,
+                role = Role.Switch,
+                onValueChange = {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onTogglePureAmoledNight(it)
+                }
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -851,10 +863,7 @@ private fun OnboardingStepThemes(
             }
             Switch(
                 checked = pureAmoledNight,
-                onCheckedChange = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onTogglePureAmoledNight(it)
-                },
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onAccent,
                     checkedTrackColor = palette.accent
@@ -873,16 +882,21 @@ private fun OnboardingStepHabits(
 ) {
     val palette = AtmosphereTheme.palette
     val view = LocalView.current
-    val infiniteTransition = rememberInfiniteTransition(label = "onboarding_habits")
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "habits_glow"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val glowPulse: Float = if (reducedMotion) {
+        1f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "onboarding_habits")
+        infiniteTransition.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "habits_glow"
+        ).value
+    }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -969,7 +983,7 @@ private fun OnboardingStepHabits(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.RadioButton) {
+                            .selectable(selected = selected, role = Role.RadioButton) {
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 onSelectCaffeineCutoffHours(hours)
                             }
@@ -1001,10 +1015,14 @@ private fun OnboardingStepHabits(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(role = Role.Switch) {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onToggleBedtimeReminder(!bedtimeReminderEnabled)
-            }
+            .toggleable(
+                value = bedtimeReminderEnabled,
+                role = Role.Switch,
+                onValueChange = {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onToggleBedtimeReminder(it)
+                }
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1034,10 +1052,7 @@ private fun OnboardingStepHabits(
             }
             Switch(
                 checked = bedtimeReminderEnabled,
-                onCheckedChange = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onToggleBedtimeReminder(it)
-                },
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onAccent,
                     checkedTrackColor = palette.accent

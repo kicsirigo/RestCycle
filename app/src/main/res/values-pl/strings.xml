@@ -241,4 +241,7 @@
     <string name="onboarding_step4_body">Ustaw dzienny limit kofeiny oraz opcjonalne delikatne przypomnienie 20 minut przed snem.</string>
     <string name="onboarding_step4_reminder_desc">Lokalne powiadomienie 20 min przed sugerowaną porą snu</string>
     <string name="settings_replay_onboarding">Przewodnik powitalny</string>
+    <string name="onboarding_step1_wave_badge">90 min REM</string>
+    <string name="cd_prev_month">Poprzedni miesiąc</string>
+    <string name="cd_next_month">Następny miesiąc</string>
 </resources>

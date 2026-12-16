@@ -61,6 +61,10 @@ interface LatencyPreferencesRepository {
     suspend fun setBedtimeReminderEnabled(enabled: Boolean) {}
     suspend fun setActiveSleepStartMillis(epochMillis: Long) {}
     suspend fun setSleepHistory(records: List<SleepSessionRecord>) {}
+    suspend fun completeSleepSession(records: List<SleepSessionRecord>) {
+        setActiveSleepStartMillis(0L)
+        setSleepHistory(records)
+    }
     suspend fun setSavedSoundMixes(presets: List<SoundMixPreset>) {}
     suspend fun setOnboardingCompleted(completed: Boolean) {}
 
@@ -228,6 +232,13 @@ class DataStoreLatencyPreferencesRepository(
 
     override suspend fun setSleepHistory(records: List<SleepSessionRecord>) =
         writePref(Keys.SLEEP_HISTORY_RECORDS, SleepHistoryCodec.encode(records))
+
+    override suspend fun completeSleepSession(records: List<SleepSessionRecord>) {
+        dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_SLEEP_START_MILLIS] = 0L
+            prefs[Keys.SLEEP_HISTORY_RECORDS] = SleepHistoryCodec.encode(records)
+        }
+    }
 
     override suspend fun setSavedSoundMixes(presets: List<SoundMixPreset>) =
         writePref(Keys.SAVED_SOUND_MIXES, SoundMixCodec.encode(presets))

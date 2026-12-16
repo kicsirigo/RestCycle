@@ -102,6 +102,8 @@ object AmbientSoundPackManager {
         return String.format(Locale.US, "%.1f MB", mb)
     }
 
+    private const val MAX_FLAC_BYTES = 100L * 1024L * 1024L
+
     fun startDownload(
         context: Context,
         scope: CoroutineScope,
@@ -114,30 +116,52 @@ object AmbientSoundPackManager {
         activeJobs.remove(mode)?.cancel()
         setStatus(mode, SoundPackStatus.Downloading(progressPercent = 0))
 
-        val job = scope.launch {
-            val file = downloadPackSync(
-                context = appContext,
-                mode = mode,
-                downloadUrl = url
-            ) { pct, downloaded, total ->
-                setStatus(
-                    mode,
-                    SoundPackStatus.Downloading(
-                        progressPercent = pct,
-                        downloadedBytes = downloaded,
-                        totalBytes = total
+        lateinit var job: Job
+        job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val file = downloadPackSync(
+                    context = appContext,
+                    mode = mode,
+                    downloadUrl = url
+                ) { pct, downloaded, total ->
+                    if (activeJobs[mode] === job) {
+                        setStatus(
+                            mode,
+                            SoundPackStatus.Downloading(
+                                progressPercent = pct,
+                                downloadedBytes = downloaded,
+                                totalBytes = total
+                            )
+                        )
+                    }
+                }
+                if (activeJobs.remove(mode, job)) {
+                    if (file != null) {
+                        setStatus(mode, SoundPackStatus.Downloaded(file.absolutePath, file.length()))
+                        onCompleted(file)
+                    } else {
+                        setStatus(mode, SoundPackStatus.Error)
+                    }
+                }
+            } catch (ce: CancellationException) {
+                if (activeJobs.remove(mode, job)) {
+                    val existing = resolveDownloadedFile(appContext, mode)
+                    setStatus(
+                        mode,
+                        if (existing != null) {
+                            SoundPackStatus.Downloaded(existing.absolutePath, existing.length())
+                        } else {
+                            SoundPackStatus.NotDownloaded
+                        }
                     )
-                )
-            }
-            activeJobs.remove(mode)
-            if (file != null) {
-                setStatus(mode, SoundPackStatus.Downloaded(file.absolutePath, file.length()))
-                onCompleted(file)
-            } else {
-                setStatus(mode, SoundPackStatus.Error)
+                }
+                throw ce
+            } finally {
+                activeJobs.remove(mode, job)
             }
         }
         activeJobs[mode] = job
+        job.start()
     }
 
     fun cancelDownload(context: Context, mode: AmbientSoundMode) {
@@ -166,10 +190,26 @@ object AmbientSoundPackManager {
         return deleted
     }
 
+    fun hasValidFlacHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 4L) return false
+        return runCatching {
+            file.inputStream().use { input ->
+                val magic = ByteArray(4)
+                input.read(magic) == 4 &&
+                    magic[0] == 0x66.toByte() && // 'f'
+                    magic[1] == 0x4C.toByte() && // 'L'
+                    magic[2] == 0x61.toByte() && // 'a'
+                    magic[3] == 0x43.toByte()    // 'C'
+            }
+        }.getOrDefault(false)
+    }
+
     suspend fun downloadPackSync(
         context: Context,
         mode: AmbientSoundMode,
         downloadUrl: String,
+        allowLoopbackForTests: Boolean = false,
+        validateFlacMagic: Boolean = true,
         onProgress: (progressPercent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _, _ -> }
     ): File? = withContext(Dispatchers.IO) {
         val finalFile = packFileFor(context, mode) ?: return@withContext null
@@ -179,8 +219,11 @@ object AmbientSoundPackManager {
 
         var connection: HttpURLConnection? = null
         try {
-            connection = openFollowingRedirects(downloadUrl) ?: return@withContext null
+            connection = openFollowingRedirects(downloadUrl, allowLoopbackForTests) ?: return@withContext null
             val totalBytes = connection.contentLengthLong
+            if (totalBytes > MAX_FLAC_BYTES) {
+                return@withContext null
+            }
             var downloaded = 0L
             var lastReportedPct = -1
             var lastReportedBytes = 0L
@@ -194,8 +237,12 @@ object AmbientSoundPackManager {
                         currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
-                        output.write(buffer, 0, read)
                         downloaded += read
+                        if (downloaded > MAX_FLAC_BYTES) {
+                            runCatching { partFile.delete() }
+                            return@withContext null
+                        }
+                        output.write(buffer, 0, read)
                         val pct = if (totalBytes > 0L) {
                             ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
                         } else {
@@ -212,6 +259,10 @@ object AmbientSoundPackManager {
             }
 
             if (downloaded <= 0L || !partFile.exists()) {
+                runCatching { partFile.delete() }
+                return@withContext null
+            }
+            if (validateFlacMagic && !hasValidFlacHeader(partFile)) {
                 runCatching { partFile.delete() }
                 return@withContext null
             }
@@ -235,9 +286,19 @@ object AmbientSoundPackManager {
         }
     }
 
-    private fun openFollowingRedirects(startUrl: String): HttpURLConnection? {
+    private fun openFollowingRedirects(
+        startUrl: String,
+        allowLoopbackForTests: Boolean = false
+    ): HttpURLConnection? {
         var currentUrl = startUrl
         repeat(MAX_REDIRECTS + 1) {
+            if (!com.restcycle.app.platform.update.GitHubUpdateChecker.isAllowedDownloadUrl(
+                    currentUrl,
+                    allowLoopbackForTests
+                )
+            ) {
+                return null
+            }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 15_000

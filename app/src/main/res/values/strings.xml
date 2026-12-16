@@ -241,4 +241,7 @@
     <string name="onboarding_step4_body">Set your daily caffeine cutoff and an optional gentle wind-down reminder 20 minutes before bedtime.</string>
     <string name="onboarding_step4_reminder_desc">Local notification 20 min before your suggested bedtime</string>
     <string name="settings_replay_onboarding">Welcome Guide</string>
+    <string name="onboarding_step1_wave_badge">90 min REM</string>
+    <string name="cd_prev_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
 </resources>

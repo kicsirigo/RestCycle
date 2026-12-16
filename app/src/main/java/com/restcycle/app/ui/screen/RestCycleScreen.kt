@@ -92,6 +92,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.restcycle.app.RestCycleApplication
 import com.restcycle.app.R
 import com.restcycle.app.domain.calculator.SleepCycleCalculator
 import com.restcycle.app.domain.model.SleepFactorTag
@@ -183,6 +187,28 @@ fun RestCycleScreen(
 ) {
     val baseContext = LocalContext.current
     val baseConfiguration = LocalConfiguration.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onToggleBedtimeReminder(true)
+        }
+    }
+    val requestBedtimeReminderToggle: (Boolean) -> Unit = { enabled ->
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                baseContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                onToggleBedtimeReminder(true)
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            onToggleBedtimeReminder(enabled)
+        }
+    }
     val localizedContext = remember(baseContext, baseConfiguration, appLanguage) {
         val tag = appLanguage.languageTag
         if (tag == null) {
@@ -207,13 +233,17 @@ fun RestCycleScreen(
         val resources = LocalResources.current
         val view = LocalView.current
         val coroutineScope = rememberCoroutineScope()
+        val downloadScope = remember(baseContext) {
+            (baseContext.applicationContext as? RestCycleApplication)?.container?.applicationScope
+                ?: coroutineScope
+        }
         val snackbarHostState = remember { SnackbarHostState() }
         var snackbarJob by remember { mutableStateOf<Job?>(null) }
-        var showSettings by remember { mutableStateOf(false) }
-        var showBreathing by remember { mutableStateOf(false) }
-        var showSleepTracker by remember { mutableStateOf(false) }
-        var replayOnboarding by remember { mutableStateOf(false) }
-        var showSoundPicker by remember { mutableStateOf(false) }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        var showBreathing by rememberSaveable { mutableStateOf(false) }
+        var showSleepTracker by rememberSaveable { mutableStateOf(false) }
+        var replayOnboarding by rememberSaveable { mutableStateOf(false) }
+        var showSoundPicker by rememberSaveable { mutableStateOf(false) }
         val ambientPlaybackState by AmbientSoundStateHolder.state.collectAsStateWithLifecycle()
         val ambientSoundMode = ambientPlaybackState.mode
         val soundPackStatuses by AmbientSoundPackManager.statuses.collectAsStateWithLifecycle()
@@ -241,7 +271,7 @@ fun RestCycleScreen(
 
         val lifecycleOwner = LocalLifecycleOwner.current
         val latestActiveSleepStart by rememberUpdatedState(activeSleepStartMillis)
-        var pausedWhileSleeping by remember { mutableStateOf(false) }
+        var pausedWhileSleeping by rememberSaveable { mutableStateOf(false) }
         DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
@@ -720,24 +750,7 @@ fun RestCycleScreen(
                 caffeineCutoffHours = caffeineCutoffHours,
                 onSelectCaffeineCutoffHours = onSelectCaffeineCutoffHours,
                 bedtimeReminderEnabled = bedtimeReminderEnabled,
-                onToggleBedtimeReminder = { enabled ->
-                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val granted = ContextCompat.checkSelfPermission(
-                            baseContext,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (!granted) {
-                            (baseContext as? Activity)?.let { activity ->
-                                ActivityCompat.requestPermissions(
-                                    activity,
-                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                    REQ_POST_NOTIFICATIONS
-                                )
-                            }
-                        }
-                    }
-                    onToggleBedtimeReminder(enabled)
-                },
+                onToggleBedtimeReminder = requestBedtimeReminderToggle,
                 installedVersionName = installedVersionName,
                 updateUiState = updateUiState,
                 onCheckForUpdates = {
@@ -751,7 +764,7 @@ fun RestCycleScreen(
                 onDownloadUpdate = { releaseInfo ->
                     updateDownloadJob?.cancel()
                     updateUiState = UpdateUiState.Downloading(releaseInfo)
-                    updateDownloadJob = coroutineScope.launch {
+                    updateDownloadJob = downloadScope.launch {
                         val apkFile = GitHubUpdateChecker.downloadUpdateWithProgress(
                             context = baseContext,
                             info = releaseInfo
@@ -811,7 +824,7 @@ fun RestCycleScreen(
             )
         }
 
-        if (showBreathing) {
+        if (showBreathing && !showOnboarding && !replayOnboarding) {
             BreathingExerciseDialog(
                 onDismiss = { showBreathing = false },
                 ambientSoundMode = ambientSoundMode,
@@ -843,7 +856,7 @@ fun RestCycleScreen(
                 onDownloadPack = { mode ->
                     AmbientSoundPackManager.startDownload(
                         context = baseContext,
-                        scope = coroutineScope,
+                        scope = downloadScope,
                         mode = mode,
                         onCompleted = {
                             val current = AmbientSoundStateHolder.state.value
@@ -932,24 +945,7 @@ fun RestCycleScreen(
                 onSelectThemeStyle = onSelectThemeStyle,
                 onTogglePureAmoledNight = onTogglePureAmoledNight,
                 onSelectCaffeineCutoffHours = onSelectCaffeineCutoffHours,
-                onToggleBedtimeReminder = { enable ->
-                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val granted = ContextCompat.checkSelfPermission(
-                            baseContext,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (!granted) {
-                            (baseContext as? Activity)?.let { act ->
-                                ActivityCompat.requestPermissions(
-                                    act,
-                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                    REQ_POST_NOTIFICATIONS
-                                )
-                            }
-                        }
-                    }
-                    onToggleBedtimeReminder(enable)
-                },
+                onToggleBedtimeReminder = requestBedtimeReminderToggle,
                 onFinish = {
                     replayOnboarding = false
                     onCompleteOnboarding()

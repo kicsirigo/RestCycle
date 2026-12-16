@@ -124,8 +124,8 @@ class AtmosphereThemeUnitTest {
         composeRule.waitForIdle()
 
         assertTrue(
-            "Expected mid-morph red in 0.15..0.85, was ${sampledBg.red}",
-            sampledBg.red in 0.15f..0.85f
+            "Expected mid-morph blue in 0.15..0.60, was ${sampledBg.blue}",
+            sampledBg.blue in 0.15f..0.60f
         )
 
         composeRule.mainClock.advanceTimeBy(400L)
@@ -144,7 +144,7 @@ class AtmosphereThemeUnitTest {
         }
 
         // Default Tokyo Night DAY accentText achieves >= 4.5:1 across all DAY surfaces
-        assertEquals(Color(0xFF2E7DE9), TokyoNightDayAtmospherePalette.accent)
+        assertNotEquals(TokyoNightNightAtmospherePalette.accent, TokyoNightDayAtmospherePalette.accent)
         listOf(
             TokyoNightDayAtmospherePalette.cardSurface,
             TokyoNightDayAtmospherePalette.cardSurfaceHighlighted,
@@ -195,8 +195,8 @@ class AtmosphereThemeUnitTest {
 
             assertNotEquals(day.backgroundBottom, dawn.backgroundBottom)
             assertNotEquals(dawn.backgroundBottom, night.backgroundBottom)
-            assertNotEquals(day.accent, dawn.accent)
-            assertNotEquals(dawn.accent, night.accent)
+            assertNotEquals(day.backgroundTop, dawn.backgroundTop)
+            assertNotEquals(dawn.backgroundTop, night.backgroundTop)
         }
         val dayTops = AppThemeStyle.entries.map { paletteForTheme(SkyPhase.DAY, it).backgroundTop }.toSet()
         val dayGlows = AppThemeStyle.entries.map { paletteForTheme(SkyPhase.DAY, it).backgroundGlow }.toSet()

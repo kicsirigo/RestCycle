@@ -113,39 +113,53 @@ fun CelestialHeader(
         label = "nightAlpha"
     )
     val headerScrimAlpha by animateFloatAsState(
-        targetValue = if (skyPhase == SkyPhase.DAWN_DUSK) 0.68f else 0f,
+        targetValue = when (skyPhase) {
+            SkyPhase.DAWN_DUSK -> 0.68f
+            SkyPhase.DAY -> 0.40f
+            SkyPhase.NIGHT -> 0f
+        },
         animationSpec = phaseAnimSpec,
         label = "headerTextScrimAlpha"
     )
     val textScrimColor = palette.backgroundBottom.copy(alpha = headerScrimAlpha)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "celestial_motion")
-    val sunRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 40_000, easing = LinearEasing)
-        ),
-        label = "sunRotation"
-    )
-    val sunPulse by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunPulse"
-    )
-    val starTwinkle by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "starTwinkle"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val sunRotation: Float
+    val sunPulse: Float
+    val starTwinkle: Float
+    if (reducedMotion) {
+        sunRotation = 0f
+        sunPulse = 1f
+        starTwinkle = 0.85f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "celestial_motion")
+        sunRotation = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 40_000, easing = LinearEasing)
+            ),
+            label = "sunRotation"
+        ).value
+        sunPulse = infiniteTransition.animateFloat(
+            initialValue = 0.92f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3_200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "sunPulse"
+        ).value
+        starTwinkle = infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "starTwinkle"
+        ).value
+    }
 
     val celestialDescription = when (skyPhase) {
         SkyPhase.DAY -> stringResource(R.string.cd_celestial_day)
@@ -173,7 +187,7 @@ fun CelestialHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp, max = 82.dp)
+            .heightIn(min = 68.dp)
             .background(Color.Transparent)
             .testTag(RestCycleTestTags.CELESTIAL_HEADER)
             .semantics {
@@ -403,15 +417,19 @@ fun CelestialHeader(
                     val soundActive = ambientSoundMode != AmbientSoundMode.OFF
                     val soundInteraction = remember { MutableInteractionSource() }
                     val soundScale = rememberPressScale(soundInteraction, pressedScale = 0.89f)
+                    val soundCd = stringResource(R.string.sound_dialog_title)
                     Surface(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .graphicsLayer {
                                 scaleX = soundScale
                                 scaleY = soundScale
                             }
                             .clip(CircleShape)
                             .testTag(RestCycleTestTags.SOUND_PICKER_PILL)
+                            .semantics {
+                                contentDescription = soundCd
+                            }
                             .clickable(
                                 interactionSource = soundInteraction,
                                 indication = null,
@@ -430,13 +448,13 @@ fun CelestialHeader(
                         Box(contentAlignment = Alignment.Center) {
                             if (soundActive) {
                                 LiveEqualizerIcon(
-                                    color = palette.accentText,
+                                    color = palette.textPrimary,
                                     iconSize = 19.dp
                                 )
                             } else {
                                 Icon(
                                     imageVector = RestCycleIcons.AudioWaveform,
-                                    contentDescription = stringResource(R.string.sound_dialog_title),
+                                    contentDescription = null,
                                     tint = palette.textPrimary,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -449,7 +467,7 @@ fun CelestialHeader(
                     val calScale = rememberPressScale(calInteraction, pressedScale = 0.89f)
                     Surface(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .graphicsLayer {
                                 scaleX = calScale
                                 scaleY = calScale
@@ -483,7 +501,7 @@ fun CelestialHeader(
                     val settingsScale = rememberPressScale(settingsInteraction, pressedScale = 0.89f)
                     Surface(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .graphicsLayer {
                                 scaleX = settingsScale
                                 scaleY = settingsScale

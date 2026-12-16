@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -82,8 +83,13 @@ object AmbientSoundStateHolder {
  */
 class AmbientSoundController {
     private var mixJob: Job? = null
+    private val syncGeneration = AtomicLong(0L)
     private val layerPlayers = ConcurrentHashMap<AmbientSoundMode, MediaPlayer>()
+    private val layerIsFile = ConcurrentHashMap<AmbientSoundMode, Boolean>()
     private val layerVolumes = ConcurrentHashMap<AmbientSoundMode, Float>()
+
+    @Volatile
+    private var desiredLayerModes: Set<AmbientSoundMode> = emptySet()
 
     @Volatile
     private var masterVolume: Float = 0.85f
@@ -129,6 +135,8 @@ class AmbientSoundController {
             return
         }
 
+        val generation = syncGeneration.incrementAndGet()
+        desiredLayerModes = target.keys.toSet()
         masterVolume = initialMasterVolume.coerceIn(0.0f, 1.0f)
         val appContext = context.applicationContext
 
@@ -136,6 +144,7 @@ class AmbientSoundController {
         val toRemove = layerPlayers.keys.filter { it !in target.keys }
         toRemove.forEach { removedMode ->
             layerVolumes.remove(removedMode)
+            layerIsFile.remove(removedMode)
             layerPlayers.remove(removedMode)?.let { releasePlayer(it) }
         }
 
@@ -147,13 +156,25 @@ class AmbientSoundController {
             }
         }
 
-        // Launch any newly added layers asynchronously without disturbing existing layers
-        val toAdd = target.filterKeys { !layerPlayers.containsKey(it) }
-        if (toAdd.isNotEmpty()) {
-            scope.launch(Dispatchers.Default) {
-                toAdd.forEach { (mode, vol) ->
+        // Launch newly added layers OR upgrade running preview layers once a full FLAC pack is downloaded
+        val toAddOrUpgrade = target.filterKeys { mode ->
+            if (!layerPlayers.containsKey(mode)) {
+                true
+            } else {
+                val runningAsFile = layerIsFile[mode] == true
+                !runningAsFile && AmbientSoundPackManager.resolveDownloadedFile(appContext, mode) != null
+            }
+        }
+        if (toAddOrUpgrade.isNotEmpty()) {
+            mixJob?.cancel()
+            mixJob = scope.launch(Dispatchers.IO) {
+                toAddOrUpgrade.forEach { (mode, vol) ->
+                    if (!isActive || syncGeneration.get() != generation || mode !in desiredLayerModes) {
+                        return@launch
+                    }
                     val rawId = mode.rawResId ?: return@forEach
                     val downloadedFile = AmbientSoundPackManager.resolveDownloadedFile(appContext, mode)
+                    val isFileTrack = downloadedFile != null
                     val scale = (vol * masterVolume * fadeMultiplier).coerceIn(0f, 1f)
                     val gain = scale * scale
                     val player = if (downloadedFile != null) {
@@ -171,22 +192,39 @@ class AmbientSoundController {
                             initialVolume = gain,
                             looping = false,
                             seekHalfway = false
-                        )?.apply {
-                            setOnCompletionListener {
-                                layerPlayers.remove(mode)?.let { releasePlayer(it) }
-                                layerVolumes.remove(mode)
-                                onLayerPreviewCompleted(mode)
+                        )?.also { created ->
+                            created.setOnCompletionListener { completed ->
+                                if (layerPlayers.remove(mode, completed)) {
+                                    layerIsFile.remove(mode)
+                                    layerVolumes.remove(mode)
+                                    releasePlayer(completed)
+                                    onLayerPreviewCompleted(mode)
+                                } else {
+                                    releasePlayer(completed)
+                                }
                             }
                         }
                     }
                     if (player != null) {
+                        // Guard against stop() or layer removal that raced with blocking prepare()
+                        if (!isActive || syncGeneration.get() != generation || mode !in desiredLayerModes) {
+                            releasePlayer(player)
+                            return@forEach
+                        }
                         layerPlayers.put(mode, player)?.let { old -> releasePlayer(old) }
+                        layerIsFile[mode] = isFileTrack
                         layerVolumes[mode] = vol
-                        runCatching {
+                        val started = runCatching {
                             player.start()
                             val currentScale = ((layerVolumes[mode] ?: vol) * masterVolume * fadeMultiplier).coerceIn(0f, 1f)
                             val currentGain = currentScale * currentScale
                             player.setVolume(currentGain, currentGain)
+                        }.isSuccess
+                        if (!started) {
+                            if (layerPlayers.remove(mode, player)) {
+                                layerIsFile.remove(mode)
+                            }
+                            releasePlayer(player)
                         }
                     }
                 }
@@ -214,10 +252,13 @@ class AmbientSoundController {
     }
 
     fun stop() {
+        syncGeneration.incrementAndGet()
+        desiredLayerModes = emptySet()
         mixJob?.cancel()
         mixJob = null
         val snapshot = layerPlayers.values.toList()
         layerPlayers.clear()
+        layerIsFile.clear()
         layerVolumes.clear()
         snapshot.forEach { releasePlayer(it) }
     }
@@ -241,8 +282,9 @@ class AmbientSoundController {
         looping: Boolean,
         seekHalfway: Boolean
     ): MediaPlayer? {
-        return runCatching {
-            MediaPlayer().apply {
+        var mp: MediaPlayer? = null
+        return try {
+            mp = MediaPlayer().apply {
                 runCatching { setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) }
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -258,7 +300,11 @@ class AmbientSoundController {
                 }
                 setVolume(initialVolume, initialVolume)
             }
-        }.getOrNull()
+            mp
+        } catch (_: Exception) {
+            releasePlayer(mp)
+            null
+        }
     }
 
     private fun createRawPlayer(
@@ -268,8 +314,10 @@ class AmbientSoundController {
         looping: Boolean,
         seekHalfway: Boolean
     ): MediaPlayer? {
-        return runCatching {
-            MediaPlayer.create(context, rawResId)?.apply {
+        var mp: MediaPlayer? = null
+        return try {
+            mp = MediaPlayer.create(context, rawResId) ?: return null
+            mp.apply {
                 runCatching { setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK) }
                 isLooping = looping
                 setAudioAttributes(
@@ -283,7 +331,11 @@ class AmbientSoundController {
                 }
                 setVolume(initialVolume, initialVolume)
             }
-        }.getOrNull()
+            mp
+        } catch (_: Exception) {
+            releasePlayer(mp)
+            null
+        }
     }
 
     private fun releasePlayer(player: MediaPlayer?) {

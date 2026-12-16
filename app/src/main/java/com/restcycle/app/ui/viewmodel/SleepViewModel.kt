@@ -116,7 +116,7 @@ class SleepViewModel(
                 emitState()
             }
         }
-        collectPref(repository.wakeUpTimeMinutes, genericWritesInFlight) { storedMinutes ->
+        collectPref(repository.wakeUpTimeMinutes, null) { storedMinutes ->
             if (!hasUserSelectedWakeTimeInSession) {
                 val restored = minutesOfDayToTime(storedMinutes)
                 if (restored != wakeUpSelectedTime) {
@@ -125,7 +125,7 @@ class SleepViewModel(
                 }
             }
         }
-        collectPref(repository.goToBedTimeMinutes, genericWritesInFlight) { storedMinutes ->
+        collectPref(repository.goToBedTimeMinutes, null) { storedMinutes ->
             if (!hasUserSelectedBedTimeInSession) {
                 val restored = minutesOfDayToTime(storedMinutes)
                 if (restored != goToBedSelectedTime) {
@@ -134,7 +134,7 @@ class SleepViewModel(
                 }
             }
         }
-        collectPref(repository.lastWheelMode, genericWritesInFlight) { storedMode ->
+        collectPref(repository.lastWheelMode, null) { storedMode ->
             if (!hasUserSelectedModeInSession &&
                 (storedMode == SleepMode.WAKE_UP_AT || storedMode == SleepMode.GO_TO_BED_AT) &&
                 storedMode != currentMode
@@ -144,16 +144,16 @@ class SleepViewModel(
                 emitState()
             }
         }
-        collectPref(repository.themeStyle, genericWritesInFlight) { _themeStyle.value = it }
-        collectPref(repository.appLanguage, genericWritesInFlight) { _appLanguage.value = it }
-        collectPref(repository.pureAmoledNight, genericWritesInFlight) { _pureAmoledNight.value = it }
-        collectPref(repository.caffeineCutoffHours, genericWritesInFlight) { _caffeineCutoffHours.value = it }
-        collectPref(repository.bedtimeReminderEnabled, genericWritesInFlight) { _bedtimeReminderEnabled.value = it }
-        collectPref(repository.activeSleepStartMillis, genericWritesInFlight) { _activeSleepStartMillis.value = it }
-        collectPref(repository.sleepHistory, genericWritesInFlight) { _sleepHistory.value = it }
-        collectPref(repository.savedSoundMixes, genericWritesInFlight) { _savedSoundMixes.value = it }
-        collectPref(repository.onboardingCompleted, genericWritesInFlight) { _onboardingCompleted.value = it }
-        collectPref(repository.timeFormatPreference, genericWritesInFlight) { stored ->
+        collectPref(repository.themeStyle, null) { _themeStyle.value = it }
+        collectPref(repository.appLanguage, null) { _appLanguage.value = it }
+        collectPref(repository.pureAmoledNight, null) { _pureAmoledNight.value = it }
+        collectPref(repository.caffeineCutoffHours, null) { _caffeineCutoffHours.value = it }
+        collectPref(repository.bedtimeReminderEnabled, null) { _bedtimeReminderEnabled.value = it }
+        collectPref(repository.activeSleepStartMillis, null) { _activeSleepStartMillis.value = it }
+        collectPref(repository.sleepHistory, null) { _sleepHistory.value = it }
+        collectPref(repository.savedSoundMixes, null) { _savedSoundMixes.value = it }
+        collectPref(repository.onboardingCompleted, null) { _onboardingCompleted.value = it }
+        collectPref(repository.timeFormatPreference, null) { stored ->
             if (stored != currentTimeFormatPref) {
                 currentTimeFormatPref = stored
                 _timeFormatPreference.value = stored
@@ -179,10 +179,10 @@ class SleepViewModel(
         }
     }
 
-    private fun <T> collectPref(flow: Flow<T>, counter: AtomicInteger, onValue: (T) -> Unit) {
+    private fun <T> collectPref(flow: Flow<T>, counter: AtomicInteger?, onValue: (T) -> Unit) {
         viewModelScope.launch {
             flow.distinctUntilChanged().collect { stored ->
-                if (counter.get() == 0) onValue(stored)
+                if (counter == null || counter.get() == 0) onValue(stored)
             }
         }
     }
@@ -348,8 +348,7 @@ class SleepViewModel(
         _sleepHistory.value = updated
         _activeSleepStartMillis.value = 0L
         persistPref {
-            repository.setActiveSleepStartMillis(0L)
-            repository.setSleepHistory(updated)
+            repository.completeSleepSession(updated)
         }
     }
 
@@ -396,9 +395,10 @@ class SleepViewModel(
             .entries.take(SoundMixCodec.MAX_LAYERS_PER_MIX)
             .associate { it.key to it.value.coerceIn(0.10f, 1.0f) }
         if (cleanLayers.isEmpty()) return
+        val sanitizedName = name.replace(Regex("[~;|]"), " ").trim().ifBlank { "Mix" }
         val preset = SoundMixPreset(
-            id = "mix_${System.currentTimeMillis()}",
-            name = name.trim().ifBlank { "Mix" },
+            id = "mix_${java.util.UUID.randomUUID()}",
+            name = sanitizedName,
             layers = cleanLayers
         )
         val updated = (listOf(preset) + _savedSoundMixes.value)

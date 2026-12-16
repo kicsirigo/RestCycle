@@ -1,3 +1,4 @@
 # Add project specific ProGuard rules here.
--keep class com.restcycle.app.** { *; }
+# AAPT2 automatically generates keep rules for manifest-declared components
+# (MainActivity, RestCycleApplication, AmbientSoundService, receivers, FileProvider).
 -dontwarn org.slf4j.**

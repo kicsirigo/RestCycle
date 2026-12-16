@@ -10,6 +10,10 @@ captures/
 local.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
 
 # Built APK / AAB artifacts (published via GitHub Releases)
 *.apk
