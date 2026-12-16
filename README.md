@@ -5,9 +5,9 @@
 **Native Android Sleep Cycle, Multi-Track Ambient Sound Mixer & Sleep Journal App**  
 *Zero Tracking • 120Hz AMOLED Optimized • Dynamic Celestial Atmosphere Engine*
 
-[![Release](https://img.shields.io/badge/Release-v1.9.2-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.9.3-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Tests](https://img.shields.io/badge/Tests-356%20Passing-2EA043?style=for-the-badge&logo=checkmarx&logoColor=white)](#testing)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Tracking-0F172A?style=for-the-badge&logo=shield&logoColor=white)](#privacy--permissions)
@@ -125,7 +125,7 @@ Expected signing certificate:
 
 ## Tech Stack & Architecture
 
-- **Language:** Kotlin 2.1 (JVM 21 toolchain)
+- **Language:** Kotlin 2.2 (JVM 21 toolchain)
 - **UI:** Jetpack Compose + Material 3 (Edge-to-Edge, `Canvas` rendering, `ModalBottomSheet`, `CompositionLocal` atmosphere provider)
 - **State & Persistence:** `ViewModel`, `StateFlow`, `androidx.datastore:datastore-preferences`
 - **Min / Target SDK:** API 26 (Android 8.0) / API 36 (Android 16)
@@ -201,7 +201,7 @@ cd RestCycle
 # Build Debug APK
 ./gradlew assembleDebug
 
-# Build Release APK (uses debug signing automatically if no release keystore is configured)
+# Build Release APK (unsigned unless a release keystore is configured)
 ./gradlew assembleRelease
 ```
 
@@ -218,7 +218,7 @@ export RESTCYCLE_KEY_PASSWORD="your-key-password"
 
 ## Testing
 
-The test suite includes **356 automated tests** across 28 test suites covering:
+The test suite includes **356 automated tests** across 26 test suites covering:
 - Sleep cycle math (6–3 cycles), midnight/DST boundaries, quick-tap protection, and Power Nap calculations
 - Dynamic Celestial Atmosphere Engine phase detection & color interpolation across all 6 themes (`Tokyo Night`, `Nord`, `Everforest`, `Gruvbox`, `Solarized`, `Rosé Pine`) + Pure AMOLED Black
 - Multi-track ambient sound mixer (3-layer cap, per-track volume scaling, saved mix preset serialization) and on-demand lossless FLAC pack manager

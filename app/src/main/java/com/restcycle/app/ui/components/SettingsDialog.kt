@@ -4,6 +4,8 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +94,7 @@ fun SettingsDialog(
     onSelectCaffeineCutoffHours: (Int) -> Unit = {},
     bedtimeReminderEnabled: Boolean = false,
     onToggleBedtimeReminder: (Boolean) -> Unit = {},
-    installedVersionName: String = "1.9.2",
+    installedVersionName: String = "1.9.3",
     updateUiState: UpdateUiState = UpdateUiState.Idle,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: (ReleaseUpdateInfo) -> Unit = {},
@@ -602,13 +604,32 @@ private fun SettingsOptionPill(
     val palette = AtmosphereTheme.palette
     val view = LocalView.current
     val contentColor = if (selected) palette.onAccent else palette.textPrimary
+    val clickModifier = when (role) {
+        Role.RadioButton -> Modifier.selectable(
+            selected = selected,
+            enabled = enabled,
+            role = Role.RadioButton
+        ) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onClick()
+        }
+        Role.Switch -> Modifier.toggleable(
+            value = selected,
+            enabled = enabled,
+            role = Role.Switch
+        ) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onClick()
+        }
+        else -> Modifier.clickable(enabled = enabled, role = role) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onClick()
+        }
+    }
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, role = role) {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onClick()
-            },
+            .then(clickModifier),
         shape = RoundedCornerShape(14.dp),
         color = if (selected) palette.accent else palette.pillContainer,
         border = BorderStroke(

@@ -193,6 +193,8 @@ object GitHubUpdateChecker {
             } else {
                 UpdateUiState.UpToDate(normalizeVersion(installedVersion))
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             UpdateUiState.Error
         } finally {
@@ -232,7 +234,7 @@ object GitHubUpdateChecker {
         updatesDir.listFiles()?.forEach { old -> runCatching { old.delete() } }
 
         val finalFile = File(updatesDir, "RestCycle-v${info.latestVersion}.apk")
-        val partFile = File(updatesDir, "RestCycle-v${info.latestVersion}.apk.part")
+        val partFile = File(updatesDir, "RestCycle-v${info.latestVersion}.${java.util.UUID.randomUUID()}.apk.part")
 
         var connection: HttpURLConnection? = null
         try {

@@ -762,11 +762,12 @@ fun RestCycleScreen(
                     }
                 },
                 onDownloadUpdate = { releaseInfo ->
+                    val appContext = baseContext.applicationContext
                     updateDownloadJob?.cancel()
                     updateUiState = UpdateUiState.Downloading(releaseInfo)
                     updateDownloadJob = downloadScope.launch {
                         val apkFile = GitHubUpdateChecker.downloadUpdateWithProgress(
-                            context = baseContext,
+                            context = appContext,
                             info = releaseInfo
                         ) { pct, downloaded, total ->
                             updateUiState = UpdateUiState.Downloading(
@@ -777,7 +778,7 @@ fun RestCycleScreen(
                             )
                         }
                         if (apkFile != null) {
-                            val launchResult = GitHubUpdateChecker.launchApkInstaller(baseContext, apkFile)
+                            val launchResult = GitHubUpdateChecker.launchApkInstaller(appContext, apkFile)
                             updateUiState = UpdateUiState.ReadyToInstall(
                                 info = releaseInfo,
                                 apkFilePath = apkFile.absolutePath,
@@ -854,15 +855,16 @@ fun RestCycleScreen(
                 onDismiss = { showSoundPicker = false },
                 packStatuses = soundPackStatuses,
                 onDownloadPack = { mode ->
+                    val appContext = baseContext.applicationContext
                     AmbientSoundPackManager.startDownload(
-                        context = baseContext,
+                        context = appContext,
                         scope = downloadScope,
                         mode = mode,
                         onCompleted = {
                             val current = AmbientSoundStateHolder.state.value
                             if (current.activeLayers.containsKey(mode) || current.mode == mode) {
                                 val layers = current.activeLayers.ifEmpty { mapOf(mode to 0.80f) }
-                                AmbientSoundService.applyMix(baseContext, layers)
+                                AmbientSoundService.applyMix(appContext, layers)
                             }
                         }
                     )
@@ -956,7 +958,6 @@ fun RestCycleScreen(
     }
 }
 
-private const val REQ_POST_NOTIFICATIONS = 5211
 private const val AUTO_WAKE_PROMPT_MIN_ELAPSED_MS = 20L * 60_000L
 
 @Composable

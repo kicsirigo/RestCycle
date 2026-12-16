@@ -12,8 +12,8 @@ android {
         applicationId = "com.restcycle.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.9.2"
+        versionCode = 29
+        versionName = "1.9.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,7 +48,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             val releaseSigning = signingConfigs.getByName("release")
-            signingConfig = if (releaseSigning.storeFile?.exists() == true && !releaseSigning.storePassword.isNullOrEmpty()) {
+            signingConfig = if (
+                releaseSigning.storeFile?.exists() == true &&
+                !releaseSigning.storePassword.isNullOrEmpty() &&
+                !releaseSigning.keyPassword.isNullOrEmpty()
+            ) {
                 releaseSigning
             } else {
                 null

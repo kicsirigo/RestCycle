@@ -115,7 +115,7 @@ fun CelestialHeader(
     val headerScrimAlpha by animateFloatAsState(
         targetValue = when (skyPhase) {
             SkyPhase.DAWN_DUSK -> 0.68f
-            SkyPhase.DAY -> 0.40f
+            SkyPhase.DAY -> 0.62f
             SkyPhase.NIGHT -> 0f
         },
         animationSpec = phaseAnimSpec,

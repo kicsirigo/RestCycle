@@ -214,6 +214,15 @@ class AmbientSoundController {
                         layerPlayers.put(mode, player)?.let { old -> releasePlayer(old) }
                         layerIsFile[mode] = isFileTrack
                         layerVolumes[mode] = vol
+                        // Re-check after insertion to close TOCTOU window with concurrent stop()
+                        if (!isActive || syncGeneration.get() != generation || mode !in desiredLayerModes) {
+                            if (layerPlayers.remove(mode, player)) {
+                                layerIsFile.remove(mode)
+                                layerVolumes.remove(mode)
+                            }
+                            releasePlayer(player)
+                            return@forEach
+                        }
                         val started = runCatching {
                             player.start()
                             val currentScale = ((layerVolumes[mode] ?: vol) * masterVolume * fadeMultiplier).coerceIn(0f, 1f)

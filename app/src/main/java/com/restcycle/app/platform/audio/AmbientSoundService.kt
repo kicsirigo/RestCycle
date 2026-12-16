@@ -180,6 +180,7 @@ class AmbientSoundService : Service() {
                         becameEmpty = true
                         current
                     } else {
+                        becameEmpty = false
                         nextPrimary = remainingLayers.keys.first()
                         currentRem = current.remainingSeconds
                         current.copy(mode = nextPrimary, activeLayers = remainingLayers)
@@ -221,7 +222,6 @@ class AmbientSoundService : Service() {
         }
         updateNotification(activeMode, totalSeconds)
 
-        val expectedStartId = lastStartId
         timerJob = serviceScope.launch {
             var remaining = totalSeconds
             while (isActive && remaining > 0L) {
@@ -238,8 +238,8 @@ class AmbientSoundService : Service() {
                 delay(1000L)
                 remaining--
             }
-            if (isActive && lastStartId == expectedStartId) {
-                stopPlaybackAndSelf(expectedStartId)
+            if (isActive) {
+                stopPlaybackAndSelf(lastStartId)
             }
         }
     }
@@ -455,7 +455,11 @@ class AmbientSoundService : Service() {
             val primary = cleaned.keys.first()
             val allPreview = cleaned.keys.all { AmbientSoundPackManager.resolveDownloadedFile(context, it) == null }
             val safeTimer = current.sleepTimerMinutes.coerceAtLeast(0)
-            val remaining = if (!allPreview && safeTimer > 0) safeTimer * 60L else 0L
+            val remaining = when {
+                allPreview || safeTimer <= 0 -> 0L
+                current.remainingSeconds > 0L -> current.remainingSeconds
+                else -> safeTimer * 60L
+            }
 
             AmbientSoundStateHolder.update {
                 it.copy(

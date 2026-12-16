@@ -214,8 +214,7 @@ object AmbientSoundPackManager {
     ): File? = withContext(Dispatchers.IO) {
         val finalFile = packFileFor(context, mode) ?: return@withContext null
         finalFile.parentFile?.mkdirs()
-        val partFile = File("${finalFile.absolutePath}.part")
-        runCatching { partFile.delete() }
+        val partFile = File("${finalFile.absolutePath}.${java.util.UUID.randomUUID()}.part")
 
         var connection: HttpURLConnection? = null
         try {
