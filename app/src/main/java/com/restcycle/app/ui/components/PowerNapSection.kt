@@ -64,7 +64,8 @@ fun PowerNapPresetCard(
     onSelect: () -> Unit,
     onSetAlarm: (SleepOption) -> Unit,
     onSetTimer: (SleepOption) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val palette = AtmosphereTheme.palette
     val view = LocalView.current
@@ -128,8 +129,15 @@ fun PowerNapPresetCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isHighlighted) 11.dp else 9.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(
+                    horizontal = if (compact) 12.dp else 14.dp,
+                    vertical = when {
+                        compact -> 5.dp
+                        isHighlighted -> 9.dp
+                        else -> 7.dp
+                    }
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp, Alignment.CenterVertically)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -229,7 +237,7 @@ fun PowerNapPresetCard(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 40.dp)
+                            .defaultMinSize(minHeight = if (compact) 34.dp else 38.dp)
                             .testTag(RestCycleTestTags.setAlarmButton(option.id))
                             .semantics {
                                 contentDescription = setAlarmCd
@@ -263,7 +271,7 @@ fun PowerNapPresetCard(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 40.dp)
+                            .defaultMinSize(minHeight = if (compact) 34.dp else 38.dp)
                             .testTag(RestCycleTestTags.setTimerButton(option.id))
                             .semantics {
                                 contentDescription = setTimerCd

@@ -67,7 +67,8 @@ fun SleepOptionCard(
     onSelect: () -> Unit,
     onSetAlarm: (SleepOption) -> Unit,
     modifier: Modifier = Modifier,
-    untilBedtimeMinutes: Long? = null
+    untilBedtimeMinutes: Long? = null,
+    compact: Boolean = false
 ) {
     val palette = AtmosphereTheme.palette
     val view = LocalView.current
@@ -147,22 +148,35 @@ fun SleepOptionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = if (isHighlighted) 13.dp else 10.dp),
+                .padding(
+                    horizontal = if (compact) 13.dp else 16.dp,
+                    vertical = when {
+                        compact -> 4.dp
+                        isHighlighted -> 8.dp
+                        else -> 6.dp
+                    }
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
             ) {
                 FlowRow(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     RollingOdometerText(
                         text = formattedTime,
                         style = TabularTextStyles.cardTargetTime.copy(
-                            fontSize = if (isHighlighted) 24.sp else 20.sp
+                            fontSize = when {
+                                compact && isHighlighted -> 20.sp
+                                compact -> 17.sp
+                                isHighlighted -> 23.sp
+                                else -> 19.sp
+                            },
+                            lineHeight = if (compact) 22.sp else 26.sp
                         ),
                         color = if (isHighlighted) palette.textPrimary else palette.textPrimary.copy(alpha = 0.88f),
                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -276,7 +290,7 @@ fun SleepOptionCard(
                             contentColor = buttonContentColor
                         ),
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
+                            .defaultMinSize(minHeight = if (compact) 34.dp else 38.dp)
                             .graphicsLayer {
                                 scaleX = alarmBtnScale
                                 scaleY = alarmBtnScale

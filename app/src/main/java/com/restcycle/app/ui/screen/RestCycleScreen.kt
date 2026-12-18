@@ -362,10 +362,10 @@ fun RestCycleScreen(
                 .padding(horizontal = 16.dp)
         ) {
             val isLiveMode = uiState.mode == SleepMode.SLEEP_NOW || uiState.mode == SleepMode.POWER_NAP
-            val upperZoneWeight = if (isLiveMode) 0.55f else 0.46f
+            val upperZoneWeight = if (isLiveMode) 0.56f else 0.50f
             val lowerZoneWeight = 1f - upperZoneWeight
 
-            // Upper Zone: Celestial Header + Scrollable Result Cards
+            // Upper Zone: Celestial Header + Non-Scrolling Responsive Result Cards
             Column(
                 modifier = Modifier
                     .weight(upperZoneWeight)
@@ -383,91 +383,120 @@ fun RestCycleScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                if (uiState.mode == SleepMode.POWER_NAP) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .background(Color.Transparent)
-                            .verticalScroll(rememberScrollState())
-                            .testTag(RestCycleTestTags.UPPER_RESULTS_ZONE)
-                            .padding(bottom = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        uiState.options.forEach { option ->
-                            PowerNapPresetCard(
-                                option = option,
-                                isHighlighted = option.id == uiState.highlightedOptionId,
-                                is24HourFormat = uiState.is24HourFormat,
-                                onSelect = { onHighlightOption(option.id) },
-                                onSetAlarm = { targetOption ->
-                                    val alarmMessage = resources.getString(R.string.alarm_label_nap)
-                                    notifyMissingClockIfFailed(
-                                        onLaunchAlarm(targetOption.targetTime, alarmMessage)
-                                    )
-                                },
-                                onSetTimer = { targetOption ->
-                                    val durationMinutes = targetOption.countdownMinutesFromNow
-                                        ?: (uiState.napLatencyMinutes + targetOption.durationMinutes).toLong()
-                                    val durationSeconds = (durationMinutes * 60L).toInt()
-                                    val timerMessage = resources.getString(targetOption.labelResId)
-                                    notifyMissingClockIfFailed(
-                                        onLaunchTimer(durationSeconds, timerMessage)
-                                    )
-                                }
-                            )
-                        }
-                        PowerNapInertiaTooltip()
+                val fontScale = LocalConfiguration.current.fontScale
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(Color.Transparent)
+                        .testTag(RestCycleTestTags.UPPER_RESULTS_ZONE)
+                        .padding(bottom = 4.dp)
+                ) {
+                    val availableHeight = maxHeight
+                    val needsEmergencyScroll = availableHeight < 180.dp || fontScale > 1.35f
+                    val compactCards = availableHeight < 255.dp
+                    val cardGap = when {
+                        availableHeight >= 295.dp -> 8.dp
+                        availableHeight >= 245.dp -> 6.dp
+                        else -> 5.dp
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .background(Color.Transparent)
-                            .testTag(RestCycleTestTags.UPPER_RESULTS_ZONE),
-                        contentPadding = PaddingValues(bottom = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        itemsIndexed(uiState.options, key = { _, it -> it.id }) { index, option ->
-                            val untilBedtimeMinutes = if (uiState.mode == SleepMode.WAKE_UP_AT) {
-                                val nowMin = currentClockTime.hour * 60 + currentClockTime.minute
-                                val targetMin = option.targetTime.hour * 60 + option.targetTime.minute
-                                ((targetMin - nowMin + 1440) % 1440).toLong()
-                            } else {
-                                null
-                            }
-                            val cardEntrance = remember(uiState.mode, option.id) { Animatable(0f) }
-                            LaunchedEffect(uiState.mode, option.id) {
-                                kotlinx.coroutines.delay(index * 32L)
-                                cardEntrance.animateTo(
-                                    targetValue = 1f,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.78f,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
+
+                    if (uiState.mode == SleepMode.POWER_NAP) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (needsEmergencyScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                            verticalArrangement = Arrangement.spacedBy(cardGap)
+                        ) {
+                            uiState.options.forEach { option ->
+                                val isHighlighted = option.id == uiState.highlightedOptionId
+                                PowerNapPresetCard(
+                                    option = option,
+                                    isHighlighted = isHighlighted,
+                                    is24HourFormat = uiState.is24HourFormat,
+                                    compact = compactCards,
+                                    onSelect = { onHighlightOption(option.id) },
+                                    onSetAlarm = { targetOption ->
+                                        val alarmMessage = resources.getString(R.string.alarm_label_nap)
+                                        notifyMissingClockIfFailed(
+                                            onLaunchAlarm(targetOption.targetTime, alarmMessage)
+                                        )
+                                    },
+                                    onSetTimer = { targetOption ->
+                                        val durationMinutes = targetOption.countdownMinutesFromNow
+                                            ?: (uiState.napLatencyMinutes + targetOption.durationMinutes).toLong()
+                                        val durationSeconds = (durationMinutes * 60L).toInt()
+                                        val timerMessage = resources.getString(targetOption.labelResId)
+                                        notifyMissingClockIfFailed(
+                                            onLaunchTimer(durationSeconds, timerMessage)
+                                        )
+                                    },
+                                    modifier = if (needsEmergencyScroll) {
+                                        Modifier.fillMaxWidth()
+                                    } else {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .weight(if (isHighlighted) 1.55f else 1f)
+                                    }
                                 )
                             }
-                            SleepOptionCard(
-                                option = option,
-                                isHighlighted = option.id == uiState.highlightedOptionId,
-                                is24HourFormat = uiState.is24HourFormat,
-                                untilBedtimeMinutes = untilBedtimeMinutes,
-                                onSelect = { onHighlightOption(option.id) },
-                                onSetAlarm = { targetOption ->
-                                    val alarmMessage = resources.getString(
-                                        alarmMessageResForMode(uiState.mode)
-                                    )
-                                    notifyMissingClockIfFailed(
-                                        onLaunchAlarm(targetOption.targetTime, alarmMessage)
-                                    )
-                                },
-                                modifier = Modifier.graphicsLayer {
-                                    val p = cardEntrance.value
-                                    alpha = 0.35f + 0.65f * p
-                                    translationY = (1f - p) * 18f
+                            PowerNapInertiaTooltip()
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (needsEmergencyScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                            verticalArrangement = Arrangement.spacedBy(cardGap)
+                        ) {
+                            uiState.options.forEachIndexed { index, option ->
+                                val isHighlighted = option.id == uiState.highlightedOptionId
+                                val untilBedtimeMinutes = if (uiState.mode == SleepMode.WAKE_UP_AT) {
+                                    val nowMin = currentClockTime.hour * 60 + currentClockTime.minute
+                                    val targetMin = option.targetTime.hour * 60 + option.targetTime.minute
+                                    ((targetMin - nowMin + 1440) % 1440).toLong()
+                                } else {
+                                    null
                                 }
-                            )
+                                val cardEntrance = remember(uiState.mode, option.id) { Animatable(0f) }
+                                LaunchedEffect(uiState.mode, option.id) {
+                                    kotlinx.coroutines.delay(index * 32L)
+                                    cardEntrance.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.78f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
+                                    )
+                                }
+                                SleepOptionCard(
+                                    option = option,
+                                    isHighlighted = isHighlighted,
+                                    is24HourFormat = uiState.is24HourFormat,
+                                    untilBedtimeMinutes = untilBedtimeMinutes,
+                                    compact = compactCards,
+                                    onSelect = { onHighlightOption(option.id) },
+                                    onSetAlarm = { targetOption ->
+                                        val alarmMessage = resources.getString(
+                                            alarmMessageResForMode(uiState.mode)
+                                        )
+                                        notifyMissingClockIfFailed(
+                                            onLaunchAlarm(targetOption.targetTime, alarmMessage)
+                                        )
+                                    },
+                                    modifier = (if (needsEmergencyScroll) {
+                                        Modifier.fillMaxWidth()
+                                    } else {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .weight(if (isHighlighted) 1.18f else 1f)
+                                    }).graphicsLayer {
+                                        val p = cardEntrance.value
+                                        alpha = 0.35f + 0.65f * p
+                                        translationY = (1f - p) * 18f
+                                    }
+                                )
+                            }
                         }
                     }
                 }

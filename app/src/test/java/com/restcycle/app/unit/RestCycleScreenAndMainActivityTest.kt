@@ -82,9 +82,13 @@ class RestCycleScreenAndMainActivityTest {
             assertTrue(controlBounds.top >= rootBounds.top + rootHeight * 0.45f - 1.dp)
         }
 
-        // Both 6-cycle and 5-cycle options visible without scrolling on w412dp-h915dp
-        composeRule.onNodeWithTag(RestCycleTestTags.optionCard("wake_6")).assertIsDisplayed()
-        composeRule.onNodeWithTag(RestCycleTestTags.optionCard("wake_5")).assertIsDisplayed()
+        // All 4 cycle options (6..3) visible simultaneously without scrolling and bounded inside upperZone
+        listOf("wake_6", "wake_5", "wake_4", "wake_3").forEach { id ->
+            val cardBounds = composeRule.onNodeWithTag(RestCycleTestTags.optionCard(id))
+                .assertIsDisplayed()
+                .getUnclippedBoundsInRoot()
+            assertTrue("Expected $id bottom <= upperZone bottom", cardBounds.bottom <= upperBounds.bottom + 1.dp)
+        }
 
         // Zero Calculate/Submit/Results buttons
         listOf("Calculate", "Számítás", "Számol", "Submit", "Confirm", "Results").forEach { forbidden ->
