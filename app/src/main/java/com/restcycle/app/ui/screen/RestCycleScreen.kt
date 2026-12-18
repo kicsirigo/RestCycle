@@ -685,7 +685,7 @@ fun RestCycleScreen(
                             hintText = stringResource(id = hintRes),
                             onOpenBreathing = { showBreathing = true },
                             ambientSoundMode = ambientSoundMode,
-                            onCycleAmbientSound = { showSoundPicker = true },
+                            onCycleAmbientSound = null,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(vertical = 4.dp)
@@ -1142,11 +1142,8 @@ private fun QuickTimePresetRow(
             val chipScale = rememberPressScale(chipInteraction, pressedScale = 0.90f)
             Surface(
                 shape = shape,
-                color = if (isSelected) palette.accent.copy(alpha = 0.22f) else palette.pillContainer,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (isSelected) palette.accent else palette.borderSubtle
-                ),
+                color = if (isSelected) palette.accent.copy(alpha = 0.20f) else Color.Transparent,
+                border = null,
                 modifier = Modifier
                     .graphicsLayer {
                         scaleX = chipScale
@@ -1162,9 +1159,10 @@ private fun QuickTimePresetRow(
                 Text(
                     text = label,
                     style = TabularTextStyles.cardDuration,
-                    color = if (isSelected) palette.accentText else palette.textSecondary,
+                    color = if (isSelected) palette.textPrimary else palette.textSecondary,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
         }

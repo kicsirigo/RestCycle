@@ -44,7 +44,8 @@ class LatencySliderTest {
                     labelResId = labelRes,
                     minutes = minutes,
                     maxMinutes = maxMinutes,
-                    onLatencyChange = { minutes = it }
+                    onLatencyChange = { minutes = it },
+                    initiallyExpanded = true
                 )
             }
         }
@@ -55,7 +56,7 @@ class LatencySliderTest {
                 ProgressBarRangeInfo(15f, 0f..60f)
             )
         )
-        composeRule.onNodeWithTag(RestCycleTestTags.LATENCY_VALUE_TEXT)
+        composeRule.onNodeWithTag(RestCycleTestTags.LATENCY_VALUE_TEXT, useUnmergedTree = true)
             .assertTextContains("15", substring = true)
 
         composeRule.onNodeWithTag(RestCycleTestTags.LATENCY_SLIDER)
@@ -64,7 +65,7 @@ class LatencySliderTest {
             }
         composeRule.waitForIdle()
         assertEquals(22, minutes)
-        composeRule.onNodeWithTag(RestCycleTestTags.LATENCY_VALUE_TEXT)
+        composeRule.onNodeWithTag(RestCycleTestTags.LATENCY_VALUE_TEXT, useUnmergedTree = true)
             .assertTextContains("22", substring = true)
 
         // Power Nap range (0..30)

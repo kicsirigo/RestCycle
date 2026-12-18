@@ -114,8 +114,8 @@ fun CelestialHeader(
     )
     val headerScrimAlpha by animateFloatAsState(
         targetValue = when (skyPhase) {
-            SkyPhase.DAWN_DUSK -> 0.68f
-            SkyPhase.DAY -> 0.62f
+            SkyPhase.DAWN_DUSK -> 0.45f
+            SkyPhase.DAY -> 0f
             SkyPhase.NIGHT -> 0f
         },
         animationSpec = phaseAnimSpec,
@@ -397,11 +397,11 @@ fun CelestialHeader(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "$skyPhaseLabel · $modeSubtitle",
+                text = skyPhaseLabel,
                 color = palette.textSecondary,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 15.sp,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -439,11 +439,8 @@ fun CelestialHeader(
                                 onOpenSoundPicker()
                             },
                         shape = CircleShape,
-                        color = if (soundActive) palette.accent.copy(alpha = 0.22f) else palette.pillContainer,
-                        border = BorderStroke(
-                            width = if (soundActive) 1.4.dp else 1.dp,
-                            color = if (soundActive) palette.accent else palette.borderSubtle
-                        )
+                        color = if (soundActive) palette.accent.copy(alpha = 0.22f) else Color.Transparent,
+                        border = if (soundActive) BorderStroke(1.2.dp, palette.accent) else null
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (soundActive) {
@@ -455,8 +452,8 @@ fun CelestialHeader(
                                 Icon(
                                     imageVector = RestCycleIcons.AudioWaveform,
                                     contentDescription = null,
-                                    tint = palette.textPrimary,
-                                    modifier = Modifier.size(19.dp)
+                                    tint = palette.textPrimary.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -483,15 +480,14 @@ fun CelestialHeader(
                                 onOpenSleepHistory()
                             },
                         shape = CircleShape,
-                        color = palette.pillContainer,
-                        border = BorderStroke(1.dp, palette.borderSubtle)
+                        color = Color.Transparent
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = RestCycleIcons.Calendar,
                                 contentDescription = stringResource(R.string.sleep_history_title),
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(19.dp)
+                                tint = palette.textPrimary.copy(alpha = 0.88f),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -517,15 +513,14 @@ fun CelestialHeader(
                                 onOpenSettings()
                             },
                         shape = CircleShape,
-                        color = palette.pillContainer,
-                        border = BorderStroke(1.dp, palette.borderSubtle)
+                        color = Color.Transparent
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = RestCycleIcons.Settings,
                                 contentDescription = stringResource(R.string.settings_title),
-                                tint = palette.accentText,
-                                modifier = Modifier.size(19.dp)
+                                tint = palette.textPrimary.copy(alpha = 0.88f),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

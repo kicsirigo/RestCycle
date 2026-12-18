@@ -127,6 +127,7 @@ fun SleepTrackerDialog(
 
     var displayedMonth by remember { mutableStateOf(currentMonth) }
     var selectedDate by remember { mutableStateOf(today) }
+    var selectedTrackerTab by remember { mutableStateOf(0) } // 0 = Calendar, 1 = Insights
 
     val sessionsByDate = remember(sleepHistory, zoneId) {
         sleepHistory.groupBy { record ->
@@ -417,6 +418,48 @@ fun SleepTrackerDialog(
                     }
                 }
 
+                // Clean 2-tab switcher (Calendar | Insights) to avoid stacked-box overload
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.pillContainer.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            0 to stringResource(R.string.calendar_tab_calendar),
+                            1 to stringResource(R.string.calendar_tab_insights)
+                        ).forEach { (tabIdx, tabLabel) ->
+                            val active = selectedTrackerTab == tabIdx
+                            Surface(
+                                shape = RoundedCornerShape(11.dp),
+                                color = if (active) palette.cardSurfaceHighlighted else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .clickable(role = Role.Tab) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        selectedTrackerTab = tabIdx
+                                    }
+                            ) {
+                                Text(
+                                    text = tabLabel,
+                                    color = if (active) palette.textPrimary else palette.textSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (selectedTrackerTab == 1) {
                 // Weekly 7-Day Sleep Trend, Sleep Debt & Consistency Card
                 val weeklySummary = remember(sleepHistory, today, zoneId) {
                     SleepHistoryCodec.computeWeeklySummary(sleepHistory, today, zoneId)
@@ -511,7 +554,7 @@ fun SleepTrackerDialog(
                         }
                     }
                 }
-
+                } else {
                 // Clean Grouped Calendar Card (borderless empty cells + animated month slide)
                 val monthFormatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
                 val monthLabel = remember(displayedMonth, monthFormatter, locale) {
@@ -883,6 +926,7 @@ fun SleepTrackerDialog(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
                 }
         }
     }

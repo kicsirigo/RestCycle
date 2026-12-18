@@ -5,7 +5,7 @@
 **Native Android Sleep Cycle, Multi-Track Ambient Sound Mixer & Sleep Journal App**  
 *Zero Tracking • 120Hz AMOLED Optimized • Dynamic Celestial Atmosphere Engine*
 
-[![Release](https://img.shields.io/badge/Release-v1.9.3-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.9.4-7AA2F7?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kicsirigo/RestCycle/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)

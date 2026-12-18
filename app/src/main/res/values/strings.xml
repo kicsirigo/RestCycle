@@ -244,4 +244,6 @@
     <string name="onboarding_step1_wave_badge">90 min REM</string>
     <string name="cd_prev_month">Previous month</string>
     <string name="cd_next_month">Next month</string>
+    <string name="calendar_tab_calendar">Calendar</string>
+    <string name="calendar_tab_insights">Insights</string>
 </resources>

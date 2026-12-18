@@ -1,8 +1,13 @@
 package com.restcycle.app.ui.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -96,19 +101,23 @@ fun SleepOptionCard(
         animationSpec = tween(durationMillis = 180),
         label = "sleepCardHighlight"
     )
-    val cardSurfaceColor = lerp(palette.cardSurface, palette.cardSurfaceHighlighted, highlightFraction)
-    val cardBorderColor = lerp(palette.borderSubtle, palette.accent, highlightFraction)
-    val buttonContainerColor = lerp(palette.pillContainer, palette.accent, highlightFraction)
-    val buttonContentColor = lerp(palette.textPrimary, palette.onAccent, highlightFraction)
+    val cardSurfaceColor = lerp(
+        palette.cardSurface.copy(alpha = 0.45f),
+        palette.cardSurfaceHighlighted,
+        highlightFraction
+    )
+    val cardBorderColor = lerp(Color.Transparent, palette.accent, highlightFraction)
+    val buttonContainerColor = palette.accent
+    val buttonContentColor = palette.onAccent
 
     val cardInteraction = remember { MutableInteractionSource() }
     val cardScale = rememberPressScale(
         interactionSource = cardInteraction,
-        pressedScale = 0.97f,
-        restingScale = if (isHighlighted) 1.012f else 1f
+        pressedScale = 0.98f,
+        restingScale = 1f
     )
     val alarmBtnInteraction = remember { MutableInteractionSource() }
-    val alarmBtnScale = rememberPressScale(alarmBtnInteraction, pressedScale = 0.91f)
+    val alarmBtnScale = rememberPressScale(alarmBtnInteraction, pressedScale = 0.92f)
 
     Surface(
         modifier = modifier
@@ -129,15 +138,16 @@ fun SleepOptionCard(
             ),
         shape = RoundedCornerShape(18.dp),
         color = cardSurfaceColor,
-        border = BorderStroke(
-            width = if (isHighlighted) 1.5.dp else 1.dp,
-            color = cardBorderColor
-        )
+        border = if (isHighlighted) {
+            BorderStroke(width = 1.4.dp, color = cardBorderColor)
+        } else {
+            null
+        }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = if (isHighlighted) 13.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -147,39 +157,36 @@ fun SleepOptionCard(
             ) {
                 FlowRow(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RollingOdometerText(
                         text = formattedTime,
-                        style = TabularTextStyles.cardTargetTime,
-                        color = palette.textPrimary,
+                        style = TabularTextStyles.cardTargetTime.copy(
+                            fontSize = if (isHighlighted) 24.sp else 20.sp
+                        ),
+                        color = if (isHighlighted) palette.textPrimary else palette.textPrimary.copy(alpha = 0.88f),
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = qualityBadgeColor.copy(alpha = 0.16f),
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    ) {
-                        Text(
-                            text = stringResource(id = option.labelResId),
-                            color = if (option.quality == CycleQuality.SHORT) palette.textSecondary else palette.accentText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
+                    // Max 1 calm badge per row: Suggested on 5-cycle, otherwise quality label only when highlighted or Optimal
+                    val badgeText = if (isSuggested) {
+                        stringResource(id = R.string.badge_suggested)
+                    } else if (isHighlighted || option.quality == CycleQuality.OPTIMAL) {
+                        stringResource(id = option.labelResId)
+                    } else {
+                        null
                     }
-                    if (isSuggested) {
+                    if (badgeText != null) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = palette.accent.copy(alpha = 0.22f),
+                            color = if (isSuggested) palette.accent.copy(alpha = 0.20f) else qualityBadgeColor.copy(alpha = 0.14f),
                             modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
-                                text = stringResource(id = R.string.badge_suggested),
-                                color = palette.accentText,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                text = badgeText,
+                                color = if (isSuggested) palette.textPrimary else palette.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSuggested) FontWeight.SemiBold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -189,16 +196,6 @@ fun SleepOptionCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    option.cycles?.let { cycleCount ->
-                        CycleCapsulesIndicator(
-                            cycles = cycleCount,
-                            activeColor = qualityBadgeColor,
-                            inactiveColor = palette.textSecondary.copy(alpha = 0.22f),
-                            modifier = Modifier
-                                .align(Alignment.CenterVertically)
-                                .testTag(RestCycleTestTags.cycleDots(option.id))
-                        )
-                    }
                     if (cyclesText != null) {
                         Text(
                             text = cyclesText,
@@ -208,7 +205,7 @@ fun SleepOptionCard(
                         )
                         Text(
                             text = "•",
-                            color = palette.textSecondary,
+                            color = palette.textSecondary.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
@@ -223,14 +220,14 @@ fun SleepOptionCard(
                     if (countdown != null) {
                         Text(
                             text = "•",
-                            color = palette.textSecondary,
+                            color = palette.textSecondary.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         Text(
                             text = stringResource(R.string.countdown_in_minutes, countdown.toInt()),
                             style = TabularTextStyles.cardCountdown,
-                            color = palette.accentText,
+                            color = if (isHighlighted) palette.accentText else palette.textSecondary,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     } else if (untilBedtimeMinutes != null) {
@@ -245,57 +242,65 @@ fun SleepOptionCard(
                         }
                         Text(
                             text = "•",
-                            color = palette.textSecondary,
+                            color = palette.textSecondary.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         Text(
                             text = untilLabel,
                             style = TabularTextStyles.cardCountdown,
-                            color = palette.accentText,
+                            color = if (isHighlighted) palette.accentText else palette.textSecondary,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
-
-            FilledTonalButton(
-                onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onSetAlarm(option)
-                },
-                interactionSource = alarmBtnInteraction,
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = buttonContainerColor,
-                    contentColor = buttonContentColor
-                ),
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
-                    .graphicsLayer {
-                        scaleX = alarmBtnScale
-                        scaleY = alarmBtnScale
-                    }
-                    .testTag(RestCycleTestTags.setAlarmButton(option.id))
-                    .semantics {
-                        contentDescription = setAlarmCd
-                    }
+            AnimatedVisibility(
+                visible = isHighlighted,
+                enter = fadeIn(tween(180)) + expandHorizontally(tween(200)),
+                exit = fadeOut(tween(140)) + shrinkHorizontally(tween(160))
             ) {
-                Icon(
-                    imageVector = RestCycleIcons.Alarm,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.action_set_alarm),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onSetAlarm(option)
+                        },
+                        interactionSource = alarmBtnInteraction,
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = buttonContainerColor,
+                            contentColor = buttonContentColor
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .graphicsLayer {
+                                scaleX = alarmBtnScale
+                                scaleY = alarmBtnScale
+                            }
+                            .testTag(RestCycleTestTags.setAlarmButton(option.id))
+                            .semantics {
+                                contentDescription = setAlarmCd
+                            }
+                    ) {
+                        Icon(
+                            imageVector = RestCycleIcons.Alarm,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.action_set_alarm),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

@@ -299,10 +299,6 @@ class RestCycleScreenAndMainActivityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(RestCycleTestTags.QUICK_TIME_CHIPS_ROW).assertIsDisplayed()
-        composeRule.onNodeWithTag(RestCycleTestTags.cycleDots("wake_6"), useUnmergedTree = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag(RestCycleTestTags.cycleDots("wake_5"), useUnmergedTree = true)
-            .assertIsDisplayed()
 
         // Tap 07:00 preset chip in WAKE_UP_AT
         composeRule.onNodeWithTag(RestCycleTestTags.quickTimeChip("0700"))

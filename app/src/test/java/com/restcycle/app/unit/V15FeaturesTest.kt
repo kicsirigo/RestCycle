@@ -165,12 +165,11 @@ class V15FeaturesTest {
         composeRule.onNodeWithText("Done").performClick()
         composeRule.waitForIdle()
 
-        // Switch to SLEEP_NOW: landscape sound button reflects active sound & opens picker dialog
+        // Switch to SLEEP_NOW: header sound button stays accessible and opens picker dialog
         composeRule.onNodeWithTag(RestCycleTestTags.modeTab(SleepMode.SLEEP_NOW)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag(RestCycleTestTags.AMBIENT_SOUND_BUTTON)
+        composeRule.onNodeWithTag(RestCycleTestTags.SOUND_PICKER_PILL)
             .assertIsDisplayed()
-            .assertTextContains("Fireplace", substring = true)
             .performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(RestCycleTestTags.AMBIENT_SOUND_DIALOG).assertIsDisplayed()
@@ -426,6 +425,8 @@ class V15FeaturesTest {
         composeRule.onNodeWithTag(RestCycleTestTags.CALENDAR_MANUAL_SAVE_BTN)
             .performScrollTo()
             .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Insights").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(RestCycleTestTags.CALENDAR_INSIGHT_CARD)
             .performScrollTo()

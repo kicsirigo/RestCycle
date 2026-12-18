@@ -244,4 +244,6 @@
     <string name="onboarding_step1_wave_badge">90 perc REM</string>
     <string name="cd_prev_month">Előző hónap</string>
     <string name="cd_next_month">Következő hónap</string>
+    <string name="calendar_tab_calendar">Naptár</string>
+    <string name="calendar_tab_insights">Elemzések</string>
 </resources>

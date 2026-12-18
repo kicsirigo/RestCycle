@@ -1,8 +1,13 @@
 package com.restcycle.app.ui.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -79,16 +84,20 @@ fun PowerNapPresetCard(
         animationSpec = tween(durationMillis = 180),
         label = "napCardHighlight"
     )
-    val cardSurfaceColor = lerp(palette.cardSurface, palette.cardSurfaceHighlighted, highlightFraction)
-    val cardBorderColor = lerp(palette.borderSubtle, palette.accent, highlightFraction)
-    val buttonContainerColor = lerp(palette.pillContainer, palette.accent, highlightFraction)
-    val buttonContentColor = lerp(palette.textPrimary, palette.onAccent, highlightFraction)
+    val cardSurfaceColor = lerp(
+        palette.cardSurface.copy(alpha = 0.45f),
+        palette.cardSurfaceHighlighted,
+        highlightFraction
+    )
+    val cardBorderColor = lerp(androidx.compose.ui.graphics.Color.Transparent, palette.accent, highlightFraction)
+    val buttonContainerColor = palette.accent
+    val buttonContentColor = palette.onAccent
 
     val cardInteraction = remember { MutableInteractionSource() }
     val cardScale = rememberPressScale(
         interactionSource = cardInteraction,
-        pressedScale = 0.97f,
-        restingScale = if (isHighlighted) 1.012f else 1f
+        pressedScale = 0.98f,
+        restingScale = 1f
     )
 
     Surface(
@@ -110,16 +119,17 @@ fun PowerNapPresetCard(
             ),
         shape = RoundedCornerShape(18.dp),
         color = cardSurfaceColor,
-        border = BorderStroke(
-            width = if (isHighlighted) 1.5.dp else 1.dp,
-            color = cardBorderColor
-        )
+        border = if (isHighlighted) {
+            BorderStroke(width = 1.4.dp, color = cardBorderColor)
+        } else {
+            null
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 14.dp, vertical = if (isHighlighted) 11.dp else 9.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,7 +138,7 @@ fun PowerNapPresetCard(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     FlowRow(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -149,20 +159,22 @@ fun PowerNapPresetCard(
                             ) {
                                 Text(
                                     text = stringResource(id = R.string.badge_suggested),
-                                    color = palette.accentText,
+                                    color = palette.textPrimary,
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
                                 )
                             }
                         }
                     }
-                    Text(
-                        text = stringResource(id = descriptionRes),
-                        color = palette.textSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 14.sp
-                    )
+                    if (isHighlighted) {
+                        Text(
+                            text = stringResource(id = descriptionRes),
+                            color = palette.textSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
@@ -170,7 +182,7 @@ fun PowerNapPresetCard(
                 Column(horizontalAlignment = Alignment.End) {
                     RollingOdometerText(
                         text = formattedTime,
-                        style = TabularTextStyles.cardTargetTime.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                        style = TabularTextStyles.cardTargetTime.copy(fontSize = if (isHighlighted) 22.sp else 19.sp, lineHeight = 24.sp),
                         color = palette.textPrimary
                     )
                     FlowRow(
@@ -187,7 +199,7 @@ fun PowerNapPresetCard(
                             Text(
                                 text = stringResource(R.string.countdown_in_minutes, mins.toInt()),
                                 style = TabularTextStyles.cardCountdown,
-                                color = palette.accentText,
+                                color = if (isHighlighted) palette.accentText else palette.textSecondary,
                                 modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
@@ -195,77 +207,83 @@ fun PowerNapPresetCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            AnimatedVisibility(
+                visible = isHighlighted,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
             ) {
-                FilledTonalButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        onSetAlarm(option)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = buttonContainerColor,
-                        contentColor = buttonContentColor
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 40.dp)
-                        .testTag(RestCycleTestTags.setAlarmButton(option.id))
-                        .semantics {
-                            contentDescription = setAlarmCd
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = RestCycleIcons.Alarm,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = stringResource(R.string.action_set_alarm),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
-                }
+                    FilledTonalButton(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onSetAlarm(option)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = buttonContainerColor,
+                            contentColor = buttonContentColor
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag(RestCycleTestTags.setAlarmButton(option.id))
+                            .semantics {
+                                contentDescription = setAlarmCd
+                            }
+                    ) {
+                        Icon(
+                            imageVector = RestCycleIcons.Alarm,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.action_set_alarm),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
 
-                OutlinedButton(
-                    onClick = {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        onSetTimer(option)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = palette.textPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 40.dp)
-                        .testTag(RestCycleTestTags.setTimerButton(option.id))
-                        .semantics {
-                            contentDescription = setTimerCd
-                        }
-                ) {
-                    Icon(
-                        imageVector = RestCycleIcons.Timer,
-                        contentDescription = null,
-                        tint = palette.accentText,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = stringResource(R.string.action_set_timer),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    )
+                    OutlinedButton(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onSetTimer(option)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = palette.textPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag(RestCycleTestTags.setTimerButton(option.id))
+                            .semantics {
+                                contentDescription = setTimerCd
+                            }
+                    ) {
+                        Icon(
+                            imageVector = RestCycleIcons.Timer,
+                            contentDescription = null,
+                            tint = palette.accentText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.action_set_timer),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -275,36 +293,28 @@ fun PowerNapPresetCard(
 @Composable
 fun PowerNapInertiaTooltip(modifier: Modifier = Modifier) {
     val palette = AtmosphereTheme.palette
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .testTag(RestCycleTestTags.INERTIA_TOOLTIP)
-            .semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(14.dp),
-        color = palette.pillContainer,
-        border = BorderStroke(1.dp, palette.borderSubtle)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = RestCycleIcons.Info,
+        Icon(
+            imageVector = RestCycleIcons.Info,
                 contentDescription = null,
                 tint = palette.accentText,
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .size(15.dp)
             )
-            Text(
-                text = stringResource(id = R.string.nap_inertia_tooltip),
-                color = palette.textSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 14.5.sp
-            )
-        }
+        Text(
+            text = stringResource(id = R.string.nap_inertia_tooltip),
+            color = palette.textSecondary,
+            fontSize = 11.5.sp,
+            lineHeight = 14.5.sp
+        )
     }
 }

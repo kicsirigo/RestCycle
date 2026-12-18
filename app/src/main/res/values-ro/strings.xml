@@ -244,4 +244,6 @@
     <string name="onboarding_step1_wave_badge">90 min REM</string>
     <string name="cd_prev_month">Luna anterioară</string>
     <string name="cd_next_month">Luna următoare</string>
+    <string name="calendar_tab_calendar">Calendar</string>
+    <string name="calendar_tab_insights">Statistici</string>
 </resources>

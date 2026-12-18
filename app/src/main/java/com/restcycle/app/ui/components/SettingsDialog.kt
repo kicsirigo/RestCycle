@@ -94,7 +94,7 @@ fun SettingsDialog(
     onSelectCaffeineCutoffHours: (Int) -> Unit = {},
     bedtimeReminderEnabled: Boolean = false,
     onToggleBedtimeReminder: (Boolean) -> Unit = {},
-    installedVersionName: String = "1.9.3",
+    installedVersionName: String = "1.9.4",
     updateUiState: UpdateUiState = UpdateUiState.Idle,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: (ReleaseUpdateInfo) -> Unit = {},
@@ -209,11 +209,12 @@ fun SettingsDialog(
                                             }
                                         },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) palette.cardSurfaceHighlighted else palette.pillContainer,
-                                    border = BorderStroke(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) palette.accent else palette.borderSubtle
-                                    )
+                                    color = if (selected) palette.cardSurfaceHighlighted else palette.pillContainer.copy(alpha = 0.65f),
+                                    border = if (selected) {
+                                        BorderStroke(width = 1.5.dp, color = palette.accent)
+                                    } else {
+                                        null
+                                    }
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -631,11 +632,8 @@ private fun SettingsOptionPill(
             .clip(RoundedCornerShape(14.dp))
             .then(clickModifier),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) palette.accent else palette.pillContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) palette.accent else palette.borderSubtle
-        )
+        color = if (selected) palette.accent else palette.pillContainer.copy(alpha = 0.65f),
+        border = if (selected) BorderStroke(1.dp, palette.accent) else null
     ) {
         if (leadingIcon != null) {
             Row(
